@@ -1250,25 +1250,40 @@ public class GodModeController(
         }
     }
 
+    public int? GetExtendedPowerTargetMaximum(int? maxValueOffset, int? storedValue = null)
+    {
+        if ((maxValueOffset ?? 0) < GodModePlatformConfiguration.ExtendedPowerTargetMaxValueOffset)
+        {
+            return null;
+        }
+
+        if (IsPcfAvailable() || storedValue > byte.MaxValue)
+        {
+            return GodModePlatformConfiguration.MaxPowerTargetOffset;
+        }
+
+        return null;
+    }
+
     public bool IsPcfAvailable()
     {
         if (_pcfAvailable is { } available)
             return available;
 
+        if (!NVAPI.IsAvailable())
+            return false;
+
         available = false;
 
-        if (NVAPI.IsAvailable())
+        try
         {
-            try
-            {
-                using var controller = new PcfPowerController();
-                controller.GetPowerValues();
-                available = true;
-            }
-            catch (Exception ex) when (ex is NVIDIANotSupportedException || ex is NVIDIAApiException)
-            {
-                Log.Instance.Trace($"NVIDIA PCF power control is not available.", ex);
-            }
+            using var controller = new PcfPowerController();
+            controller.GetPowerValues();
+            available = true;
+        }
+        catch (Exception ex) when (ex is NVIDIANotSupportedException || ex is NVIDIAApiException)
+        {
+            Log.Instance.Trace($"NVIDIA PCF power control is not available.", ex);
         }
 
         _pcfAvailable = available;
@@ -1384,7 +1399,12 @@ public class GodModeController(
                 GPUPowerBoost = CreateStepperValue(defaultState.GPUPowerBoost, preset.GPUPowerBoost, preset.MinValueOffset, preset.MaxValueOffset),
                 GPUConfigurableTGP = CreateStepperValue(defaultState.GPUConfigurableTGP, preset.GPUConfigurableTGP, preset.MinValueOffset, preset.MaxValueOffset),
                 GPUTemperatureLimit = CreateStepperValue(defaultState.GPUTemperatureLimit, preset.GPUTemperatureLimit, preset.MinValueOffset, preset.MaxValueOffset),
-                GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline = CreateStepperValue(defaultState.GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline, preset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline, preset.MinValueOffset, preset.MaxValueOffset),
+                GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline = CreateStepperValue(
+                    defaultState.GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline,
+                    preset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline,
+                    preset.MinValueOffset,
+                    preset.MaxValueOffset,
+                    GetExtendedPowerTargetMaximum(preset.MaxValueOffset, preset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline?.Value)),
                 GPUTotalProcessingPowerTargetOnAcOffsetFromBaselineNVAPI = CreateStepperValue(defaultState.GPUTotalProcessingPowerTargetOnAcOffsetFromBaselineNVAPI, preset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaselineNVAPI, preset.MinValueOffset, preset.MaxValueOffset),
                 GPUToCPUDynamicBoost = CreateStepperValue(defaultState.GPUToCPUDynamicBoost, preset.GPUToCPUDynamicBoost),
                 FanTableInfo = await GetFanTableInfoAsync(preset, defaultState.FanTableInfo?.Data).ConfigureAwait(false),
@@ -1409,7 +1429,7 @@ public class GodModeController(
         };
     }
 
-    private static StepperValue? CreateStepperValue(StepperValue? state, StepperValue? store = null, int? minValueOffset = 0, int? maxValueOffset = 0)
+    private static StepperValue? CreateStepperValue(StepperValue? state, StepperValue? store = null, int? minValueOffset = 0, int? maxValueOffset = 0, int? maxOverride = null)
     {
         if (state is not { } stateValue)
             return null;
@@ -1433,7 +1453,7 @@ public class GodModeController(
         {
             var value = store?.Value ?? stateValue.Value;
             var min = Math.Max(0, stateValue.Min + (minValueOffset ?? 0));
-            var max = stateValue.Max + (maxValueOffset ?? 0);
+            var max = maxOverride ?? stateValue.Max + (maxValueOffset ?? 0);
             var step = stateValue.Step;
             var defaultValue = stateValue.DefaultValue;
 

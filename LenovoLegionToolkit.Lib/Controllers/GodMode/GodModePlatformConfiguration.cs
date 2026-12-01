@@ -4,7 +4,8 @@ namespace LenovoLegionToolkit.Lib.Controllers.GodMode;
 
 public sealed record GodModePlatformConfiguration
 {
-    public const int MaxPowerTargetOffset = 1000;
+    public const int MaxPowerTargetOffset = 500;
+    public const int ExtendedPowerTargetMaxValueOffset = byte.MaxValue;
 
     public GodModePlatform Platform { get; init; }
     public uint CapabilityIdMask { get; init; } = 0xFFFF00FF;
