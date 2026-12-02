@@ -219,44 +219,59 @@
   <data name="GB" xml:space="preserve">
     <value>GB</value>
   </data>
-  <data name="GPUController_GC6_Blocker_Acpi" xml:space="preserve">
-    <value>ACPI</value>
+  <data name="GPUController_Coproc_Blocker_ActiveResources" xml:space="preserve">
+    <value>Programs still holding GPU resources</value>
   </data>
-  <data name="GPUController_GC6_Blocker_Audio" xml:space="preserve">
-    <value>音频活跃中</value>
+  <data name="GPUController_Coproc_Blocker_DeviceCheck" xml:space="preserve">
+    <value>Display or hardware connection checks</value>
   </data>
-  <data name="GPUController_GC6_Blocker_BusScan" xml:space="preserve">
-    <value>总线扫描</value>
+  <data name="GPUController_Coproc_Blocker_DriverBusy" xml:space="preserve">
+    <value>Background NVIDIA driver tasks</value>
   </data>
-  <data name="GPUController_GC6_Blocker_CpuSharedSurface" xml:space="preserve">
-    <value>CPU 共享内存</value>
+  <data name="GPUController_Coproc_Blocker_DriverNotReady" xml:space="preserve">
+    <value>Incomplete driver sleep preparation</value>
   </data>
-  <data name="GPUController_GC6_Blocker_Display" xml:space="preserve">
-    <value>显示器活跃中</value>
+  <data name="GPUController_Coproc_Blocker_DriverQuery" xml:space="preserve">
+    <value>Software querying GPU status</value>
   </data>
-  <data name="GPUController_GC6_Blocker_DriverHold" xml:space="preserve">
-    <value>驱动占用中</value>
+  <data name="GPUController_Coproc_Blocker_EngineActive" xml:space="preserve">
+    <value>Active GPU engine</value>
   </data>
-  <data name="GPUController_GC6_Blocker_HybridGraphics" xml:space="preserve">
-    <value>混合</value>
+  <data name="GPUController_Coproc_Blocker_IdleTimer" xml:space="preserve">
+    <value>Idle cooldown timer before sleep</value>
   </data>
-  <data name="GPUController_GC6_Blocker_PowerEvent" xml:space="preserve">
-    <value>电源事件</value>
+  <data name="GPUController_Coproc_Blocker_Other" xml:space="preserve">
+    <value>Other driver locks ({0})</value>
   </data>
-  <data name="GPUController_GC6_Blocker_ResourceLock" xml:space="preserve">
-    <value>资源锁定</value>
+  <data name="GPUController_Coproc_Blocker_PerfBoost" xml:space="preserve">
+    <value>Active performance boost lock</value>
   </data>
-  <data name="GPUController_GC6_Blocker_SoftwareDisabled" xml:space="preserve">
-    <value>软件禁用</value>
+  <data name="GPUController_Coproc_Blocker_Peripheral" xml:space="preserve">
+    <value>Connected devices or audio subsystems</value>
   </data>
-  <data name="GPUController_GC6_NoSbiosSupport" xml:space="preserve">
-    <value>SBIOS 不支持 GC6 睡眠</value>
+  <data name="GPUController_Coproc_Blocker_PipelineActive" xml:space="preserve">
+    <value>Ongoing GPU rendering or compute</value>
   </data>
-  <data name="GPUController_GC6_NoVbiosSupport" xml:space="preserve">
-    <value>VBIOS 不支持 GC6 睡眠</value>
+  <data name="GPUController_Coproc_Blocker_PowerPolicy" xml:space="preserve">
+    <value>Power policy restrictions</value>
   </data>
-  <data name="GPUController_GC6_SleepBlocked" xml:space="preserve">
-    <value>睡眠阻止原因({0})</value>
+  <data name="GPUController_Coproc_Blocker_PowerTransition" xml:space="preserve">
+    <value>Ongoing power state transition</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_WakeCooldown" xml:space="preserve">
+    <value>Post-wake cooldown period</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_WakeLock" xml:space="preserve">
+    <value>Driver keeping GPU awake</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_Workload" xml:space="preserve">
+    <value>Pending GPU workloads</value>
+  </data>
+  <data name="GPUController_Coproc_NoSleepSupport" xml:space="preserve">
+    <value>GPU sleep (RTD3 / GC-OFF) is not supported</value>
+  </data>
+  <data name="GPUController_Coproc_SleepBlocked" xml:space="preserve">
+    <value>Sleep blocked by</value>
   </data>
   <data name="GPUController_PoweredOff" xml:space="preserve">
     <value>关闭</value>
