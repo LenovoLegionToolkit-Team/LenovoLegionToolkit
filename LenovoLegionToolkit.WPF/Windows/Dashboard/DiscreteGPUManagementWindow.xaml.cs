@@ -142,6 +142,8 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
 
         try
         {
+            var transientWakes = await _gpuController.GetTransientWakeProcessesAsync();
+
             var data = await Task.Run(() =>
             {
                 var activeProcesses = _gpuController.AllActiveProcesses.ToList();
@@ -151,6 +153,10 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
                         catch { return null; }
                     })
                     .Where(p => !string.IsNullOrEmpty(p?.Path))
+                    .ToList();
+
+                var wakeInfos = transientWakes
+                    .Where(w => !string.IsNullOrEmpty(w.ExecutablePath))
                     .ToList();
 
                 var hasMultipleGpus = Displays.HasMultipleGpus();
@@ -166,11 +172,12 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
                 }
 
                 var allPaths = processInfos.Select(p => p!.Path!)
+                    .Concat(wakeInfos.Select(w => w.ExecutablePath!))
                     .Concat(configuredApps.Where(Path.IsPathRooted))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
-                return new { processInfos, hasMultipleGpus, allPaths };
+                return new { processInfos, wakeInfos, hasMultipleGpus, allPaths };
             });
 
             var currentProcessPath = Process.GetCurrentProcess().MainModule?.FileName;
@@ -179,9 +186,13 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
             {
                 var isLLT = currentProcessPath != null && path.Equals(currentProcessPath, StringComparison.OrdinalIgnoreCase);
 
-                var processIds = data.processInfos.Where(p => p!.Path!.Equals(path, StringComparison.OrdinalIgnoreCase))
+                var activeIds = data.processInfos.Where(p => p!.Path!.Equals(path, StringComparison.OrdinalIgnoreCase))
                     .Select(p => p!.Id).ToList();
-                var isActive = processIds.Count > 0;
+                var wakeMatches = data.wakeInfos.Where(w => w.ExecutablePath!.Equals(path, StringComparison.OrdinalIgnoreCase)).ToList();
+
+                var processIds = activeIds.Concat(wakeMatches.Select(w => w.ProcessId)).Distinct().ToList();
+                var isActive = activeIds.Count > 0;
+                var transientWakeCount = isActive ? 0 : wakeMatches.Sum(w => w.WakeCount);
 
                 var preference = _gpuController.GetGpuPreference(path).ToString();
 
@@ -190,6 +201,7 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
                 {
                     existing.ProcessIds = processIds;
                     existing.IsActive = isActive;
+                    existing.TransientWakeCount = transientWakeCount;
                     existing.Preference = preference;
                     existing.IsLLT = isLLT;
                     existing.IsPreferenceEnabled = data.hasMultipleGpus && !isLLT;
@@ -202,6 +214,7 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
                         Name = Path.GetFileNameWithoutExtension(path),
                         Path = path,
                         IsActive = isActive,
+                        TransientWakeCount = transientWakeCount,
                         ProcessIds = processIds,
                         Preference = preference,
                         IsPreferenceEnabled = data.hasMultipleGpus && !isLLT,
@@ -424,7 +437,7 @@ public class DiscreteGPUAppViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(CanKill));
         }
     }
-    public bool CanKill => IsActive && ProcessIds.Count > 0 && !IsLLT;
+    public bool CanKill => (IsActive || IsTransientWake) && ProcessIds.Count > 0 && !IsLLT;
 
     private bool _isActive;
     public bool IsActive
@@ -437,8 +450,30 @@ public class DiscreteGPUAppViewModel : INotifyPropertyChanged
             OnPropertyChanged();
             OnPropertyChanged(nameof(Status));
             OnPropertyChanged(nameof(CanKill));
+            OnPropertyChanged(nameof(IsTransientWake));
         }
     }
+
+    private int _transientWakeCount;
+    public int TransientWakeCount
+    {
+        get => _transientWakeCount;
+        set
+        {
+            if (_transientWakeCount == value)
+            {
+                return;
+            }
+
+            _transientWakeCount = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsTransientWake));
+            OnPropertyChanged(nameof(Status));
+            OnPropertyChanged(nameof(CanKill));
+        }
+    }
+
+    public bool IsTransientWake => !IsActive && TransientWakeCount > 0;
 
     private string _preference = "Default";
     public string Preference
@@ -452,7 +487,9 @@ public class DiscreteGPUAppViewModel : INotifyPropertyChanged
         }
     }
 
-    public string Status => IsActive ? Resource.Active : Resource.Inactive;
+    public string Status => IsActive || IsTransientWake
+        ? Resource.Active
+        : Resource.Inactive;
 
     private ImageSource? _icon;
     public ImageSource? Icon

@@ -255,7 +255,7 @@ public class SensorsGroupController : IDisposable
                     _computer.Accept(new UpdateVisitor());
                 }
 
-                PopulateHardware(updateSensors: dgpuEjectInProgress);
+                PopulateHardware(updateSensors: !dgpuEjectInProgress);
                 DiscoverHardware();
             }
             catch (Exception ex)
@@ -392,7 +392,16 @@ public class SensorsGroupController : IDisposable
 
     public void NeedRefreshHardware(string hardwareId)
     {
-        if (!IsLibreHardwareMonitorInitialized() || _computer == null || hardwareId != HARDWARE_ID_NVIDIA_GPU) return;
+        if (!IsLibreHardwareMonitorInitialized() || _computer == null || hardwareId != HARDWARE_ID_NVIDIA_GPU)
+        {
+            return;
+        }
+
+        if (IsDgpuEjectInProgress() || Devices.GetNvidiaGpuKernelPowerState(null, out _) != NvidiaGpuKernelPowerState.Active)
+        {
+            return;
+        }
+
         lock (_hardwareLock)
         {
             ResetSensors();
@@ -445,7 +454,8 @@ public class SensorsGroupController : IDisposable
 
             var gpuState = await _gpuController.GetLastKnownStateAsync().ConfigureAwait(false);
             var dgpuEjectInProgress = IsDgpuEjectInProgress();
-            bool gpuInactive = IsGpuInActive(gpuState) || dgpuEjectInProgress;
+            var gpuKernelInactive = Devices.GetNvidiaGpuKernelPowerState(null, out _) != NvidiaGpuKernelPowerState.Active;
+            bool gpuInactive = IsGpuInActive(gpuState) || dgpuEjectInProgress || gpuKernelInactive;
 
             await Task.Run(() =>
             {
@@ -559,7 +569,7 @@ public class SensorsGroupController : IDisposable
                     _computer.Accept(new UpdateVisitor());
                 }
 
-                PopulateHardware(updateSensors: dgpuEjectInProgress);
+                PopulateHardware(updateSensors: !dgpuEjectInProgress);
                 DiscoverHardware();
             }
         }

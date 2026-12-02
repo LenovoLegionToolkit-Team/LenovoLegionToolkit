@@ -499,12 +499,27 @@ public readonly struct GodModePreset
     }
 }
 
-public readonly struct GPUStatus(GPUState state, string? performanceState, List<Process> processes, string? sleepBlockerReason = null)
+public readonly record struct GPUTransientWakeProcess(
+    int ProcessId,
+    string ProcessName,
+    string? ExecutablePath,
+    int WakeCount,
+    DateTime LastSeenUtc);
+
+public readonly struct GPUStatus(
+    GPUState state,
+    string? performanceState,
+    List<Process> processes,
+    string? sleepBlockerReason = null,
+    List<Process>? systemProcesses = null,
+    IReadOnlyList<GPUTransientWakeProcess>? transientWakeProcesses = null)
 {
     public GPUState State { get; } = state;
     public string? PerformanceState { get; } = performanceState;
     public List<Process> Processes { get; } = processes;
+    public List<Process> SystemProcesses { get; } = systemProcesses ?? [];
     public string? SleepBlockerReason { get; } = sleepBlockerReason;
+    public IReadOnlyList<GPUTransientWakeProcess> TransientWakeProcesses { get; } = transientWakeProcesses ?? [];
     public int ProcessCount => Processes.Count;
 }
 

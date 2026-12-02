@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using LenovoLegionToolkit.Lib.Controllers;
 using LenovoLegionToolkit.Lib.Features;
+using LenovoLegionToolkit.Lib.Features.Hybrid;
 using LenovoLegionToolkit.Lib.Features.Hybrid.Notify;
 using LenovoLegionToolkit.Lib.Messaging;
 using LenovoLegionToolkit.Lib.Messaging.Messages;
@@ -184,10 +185,17 @@ public sealed class PowerStateListener : IListener<PowerStateListener.ChangedEve
                     await HandleResumeInternalAsync(powerAdapterState).ConfigureAwait(false);
                     break;
 
-                case PowerStateEvent.StatusChange when powerAdapterState == PowerAdapterStatus.Connected:
+                case PowerStateEvent.StatusChange:
                     if (powerAdapterStateChanged)
                     {
-                        await HandleConnectedStatusChangeAsync().ConfigureAwait(false);
+                        if (powerAdapterState == PowerAdapterStatus.Connected)
+                        {
+                            await HandleConnectedStatusChangeAsync().ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            _ = EnsureDgpuAfterPowerEventAsync();
+                        }
                     }
 
                     break;
@@ -244,10 +252,14 @@ public sealed class PowerStateListener : IListener<PowerStateListener.ChangedEve
             }
         }
 
-        var gpuOverclockController = IoCContainer.Resolve<GPUOverclockController>();
-        if (await gpuOverclockController.IsSupportedAsync().ConfigureAwait(false))
+        var hybridModeFeature = IoCContainer.Resolve<HybridModeFeature>();
+        if (!await hybridModeFeature.ShouldDGPUBeEjectedAsync().ConfigureAwait(false))
         {
-            await gpuOverclockController.EnsureOverclockIsAppliedAsync().ConfigureAwait(false);
+            var gpuOverclockController = IoCContainer.Resolve<GPUOverclockController>();
+            if (await gpuOverclockController.IsSupportedAsync().ConfigureAwait(false))
+            {
+                await gpuOverclockController.EnsureOverclockIsAppliedAsync().ConfigureAwait(false);
+            }
         }
 
         if (await _powerModeFeature.IsSupportedAsync().ConfigureAwait(false))
@@ -269,7 +281,7 @@ public sealed class PowerStateListener : IListener<PowerStateListener.ChangedEve
             MessagingCenter.Publish(new FanStateMessage(FanState.Manual));
         }
 
-        _ = NotifyDgpuAsync();
+        _ = EnsureDgpuAfterPowerEventAsync();
     }
 
     private async Task HandleConnectedStatusChangeAsync()
@@ -286,6 +298,25 @@ public sealed class PowerStateListener : IListener<PowerStateListener.ChangedEve
 
     private static bool HasExtensionProvider(string capability) =>
         IoCContainer.TryResolve<IExtensionManager>()?.HasProvider(capability) ?? false;
+
+    private async Task EnsureDgpuAfterPowerEventAsync()
+    {
+        try
+        {
+            var hybridModeFeature = IoCContainer.Resolve<HybridModeFeature>();
+            if (await hybridModeFeature.ShouldDGPUBeEjectedAsync().ConfigureAwait(false))
+            {
+                await hybridModeFeature.EnsureDGPUEjectedIfNeededAsync().ConfigureAwait(false);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"Failed to ensure dGPU eject state on power event.", ex);
+        }
+
+        await NotifyDgpuAsync().ConfigureAwait(false);
+    }
 
     private async Task NotifyDgpuAsync()
     {

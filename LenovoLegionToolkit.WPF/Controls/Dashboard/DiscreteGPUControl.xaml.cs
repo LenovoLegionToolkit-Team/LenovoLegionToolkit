@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -73,7 +75,7 @@ public partial class DiscreteGPUControl
             return;
 
         var tooltipStringBuilder = new StringBuilder(Resource.DiscreteGPUControl_PerformanceState);
-        tooltipStringBuilder.AppendLine().Append(" · ").Append(e.PerformanceState ?? Resource.DiscreteGPUControl_PerformanceState_Unknown);
+        tooltipStringBuilder.AppendLine().Append("- ").Append(e.PerformanceState ?? Resource.DiscreteGPUControl_PerformanceState_Unknown);
 
         if (e.State is GPUState.Unknown or GPUState.NvidiaGpuNotFound)
         {
@@ -95,12 +97,7 @@ public partial class DiscreteGPUControl
 
             if (e.ProcessCount > 0)
             {
-                processesStringBuilder.Append(Resource.DiscreteGPUControl_Processes);
-                foreach (var p in e.Processes.OrderBy(p => p.ProcessName))
-                {
-                    try { processesStringBuilder.AppendLine().Append(" · ").Append(p.ProcessName); }
-                    catch {  /* Ignore */ }
-                }
+                AppendProcessList(processesStringBuilder, Resource.DiscreteGPUControl_Processes, e.Processes);
             }
             else
             {
@@ -113,7 +110,12 @@ public partial class DiscreteGPUControl
             _discreteGPUStatusDescription.Text = _gpuController.CurrentPerformanceState is { } pState
                 ? $"{Resource.Active} (P{(uint)pState})"
                 : Resource.Active;
-            _gpuInfoButton.ToolTip = tooltipStringBuilder.AppendLine().AppendLine().Append(processesStringBuilder).ToString();
+            tooltipStringBuilder.AppendLine().AppendLine().Append(processesStringBuilder);
+            if (!string.IsNullOrEmpty(e.SleepBlockerReason))
+            {
+                tooltipStringBuilder.AppendLine().AppendLine().Append(e.SleepBlockerReason);
+            }
+            _gpuInfoButton.ToolTip = tooltipStringBuilder.ToString();
             _gpuInfoButton.IsEnabled = true;
         }
         else if (e.State is GPUState.PoweredOff)
@@ -122,6 +124,10 @@ public partial class DiscreteGPUControl
             _discreteGPUStatusInactiveIndicator.Visibility = Visibility.Collapsed;
             _discreteGPUStatusPoweredOffIndicator.Visibility = Visibility.Visible;
             _discreteGPUStatusDescription.Text = Resource.PoweredOff;
+            if (!string.IsNullOrEmpty(e.SleepBlockerReason))
+            {
+                tooltipStringBuilder.AppendLine().AppendLine().Append(e.SleepBlockerReason);
+            }
             _gpuInfoButton.ToolTip = tooltipStringBuilder.ToString();
             _gpuInfoButton.IsEnabled = true;
         }
@@ -133,6 +139,12 @@ public partial class DiscreteGPUControl
             _discreteGPUStatusDescription.Text = _gpuController.CurrentPerformanceState is { } pState
                 ? $"{Resource.Inactive} (P{(uint)pState})"
                 : Resource.Inactive;
+            if (e.SystemProcesses.Count > 0)
+            {
+                var systemProcessesBuilder = new StringBuilder();
+                AppendProcessList(systemProcessesBuilder, $"{Resource.DiscreteGPUControl_Processes} (System)", e.SystemProcesses);
+                tooltipStringBuilder.AppendLine().AppendLine().Append(systemProcessesBuilder);
+            }
             if (!string.IsNullOrEmpty(e.SleepBlockerReason))
             {
                 tooltipStringBuilder.AppendLine().AppendLine().Append(e.SleepBlockerReason);
@@ -188,5 +200,24 @@ public partial class DiscreteGPUControl
             Owner = Window.GetWindow(this)
         };
         window.ShowDialog();
+    }
+
+    private static void AppendProcessList(StringBuilder sb, string header, IEnumerable<Process> processes)
+    {
+        sb.Append(header);
+
+        var names = processes
+            .Select(p =>
+            {
+                try { return p.ProcessName; }
+                catch { return null; }
+            })
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var name in names)
+        {
+            sb.AppendLine().Append("- ").Append(name);
+        }
     }
 }

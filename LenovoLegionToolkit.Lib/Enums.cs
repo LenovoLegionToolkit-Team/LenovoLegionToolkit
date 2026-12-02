@@ -550,6 +550,14 @@ public enum NotificationType
     ITSModeGeek
 }
 
+public enum NvidiaGpuKernelPowerState
+{
+    Unknown,
+    NotPresent,
+    Active,
+    LowPower
+}
+
 public enum OneLevelWhiteKeyboardBacklightState
 {
     [Display(ResourceType = typeof(Resource), Name = "OneLevelWhiteKeyboardBacklightState_Off")]

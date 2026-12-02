@@ -12,7 +12,8 @@ namespace LenovoLegionToolkit.Lib.Features.Hybrid;
 
 public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuModeFeature, DGPUNotify dgpuNotify, BiosHybridModeFeature biosHybridMode) : IFeature<HybridModeState>
 {
-    private readonly CancellationTokenSource _ensureDGPUEjectedIfNeededCancellationTokenSource = new();
+    private readonly Lock _ensureLock = new();
+    private CancellationTokenSource? _ensureDGPUEjectedIfNeededCancellationTokenSource;
     private int _isEnsuringEjected;
 
     private HybridModeState? _lastState;
@@ -104,7 +105,7 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
                 await biosHybridMode.SetSwitchableAsync().ConfigureAwait(false);
         }
 
-        await _ensureDGPUEjectedIfNeededCancellationTokenSource.CancelAsync().ConfigureAwait(false);
+        CancelEnsureDgpuEjected();
 
         var (gSync, igpuMode) = Unpack(state);
 
@@ -121,8 +122,10 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
             gSyncChanged = true;
         }
 
+        var igpuModeAttempted = false;
         if (igpuModeSupported && await igpuModeFeature.GetStateAsync().ConfigureAwait(false) != igpuMode)
         {
+            igpuModeAttempted = true;
             try
             {
                 await igpuModeFeature.SetStateAsync(igpuMode).ConfigureAwait(false);
@@ -131,14 +134,8 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
             {
                 if (!gSyncChanged)
                 {
-                    throw;
-                }
-            }
-            finally
-            {
-                if (!gSyncChanged && igpuMode is IGPUModeState.Default or IGPUModeState.Auto or IGPUModeState.IGPUOnly)
-                {
                     await dgpuNotify.NotifyLaterIfNeededAsync().ConfigureAwait(false);
+                    throw;
                 }
             }
         }
@@ -146,7 +143,35 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
         Log.Instance.Trace($"State set to {state} [gSync={gSync}, igpuMode={igpuMode}]");
 
         _lastState = state;
-        _ = IoCContainer.Resolve<DgpuAwakeManager>().UpdateStateAsync();
+        await IoCContainer.Resolve<DgpuAwakeManager>().UpdateStateAsync().ConfigureAwait(false);
+
+        if (igpuModeAttempted && !gSyncChanged)
+        {
+            if (await ShouldDGPUBeEjectedAsync().ConfigureAwait(false))
+            {
+                await EnsureDGPUEjectedIfNeededAsync().ConfigureAwait(false);
+            }
+            else if (igpuMode is IGPUModeState.Default or IGPUModeState.Auto)
+            {
+                await dgpuNotify.NotifyLaterIfNeededAsync().ConfigureAwait(false);
+            }
+        }
+    }
+
+    public async Task<bool> ShouldDGPUBeEjectedAsync()
+    {
+        if (!await igpuModeFeature.IsSupportedAsync().ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        var mode = await igpuModeFeature.GetStateAsync().ConfigureAwait(false);
+        return mode switch
+        {
+            IGPUModeState.IGPUOnly => true,
+            IGPUModeState.Auto => await Power.IsPowerAdapterConnectedAsync().ConfigureAwait(false) != PowerAdapterStatus.Connected,
+            _ => false
+        };
     }
 
     public async Task EnsureDGPUEjectedIfNeededAsync()
@@ -158,18 +183,15 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
 
         try
         {
-            if (!await igpuModeFeature.IsSupportedAsync().ConfigureAwait(false) || !await dgpuNotify.IsSupportedAsync().ConfigureAwait(false))
+            if (!await dgpuNotify.IsSupportedAsync().ConfigureAwait(false)
+                || !await ShouldDGPUBeEjectedAsync().ConfigureAwait(false))
             {
                 return;
             }
 
-            var initialMode = await igpuModeFeature.GetStateAsync().ConfigureAwait(false);
-            if (initialMode != IGPUModeState.IGPUOnly && initialMode != IGPUModeState.Auto)
-            {
-                return;
-            }
-
-            if (initialMode == IGPUModeState.Auto && await Power.IsPowerAdapterConnectedAsync().ConfigureAwait(false) == PowerAdapterStatus.Connected)
+            var initialSnapshot = Devices.GetNvidiaGpuPowerSnapshot(null, out _, inspectSiblings: false);
+            if (initialSnapshot.GpuState == NvidiaGpuKernelPowerState.NotPresent
+                && !await dgpuNotify.IsDGPUAvailableAsync().ConfigureAwait(false))
             {
                 return;
             }
@@ -185,56 +207,84 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
             return;
         }
 
+        var (myCts, token) = ResetEnsureCancellationToken();
+
         _ = Task.Run(async () =>
         {
             try
             {
-                const int maxRetries = 5;
-                const int delay = 5 * 1000;
+                const int activeProtectDelayMs = 2500;
+                const int backgroundWatchDelayMs = 10000;
+                const int maxActiveProtectSteps = 10;
+                const int maxTotalSteps = 14;
 
-                var retry = 1;
+                var step = 1;
+                var siblingWaitSteps = 0;
+                string? cachedInstanceId = null;
 
-                Log.Instance.Trace($"Will make sure that dGPU is ejected. [maxRetries={maxRetries}, delay={delay}ms]");
+                Log.Instance.Trace($"Will make sure that dGPU is ejected. [protectSteps={maxActiveProtectSteps}, totalSteps={maxTotalSteps}]");
 
-                while (retry <= maxRetries)
+                while (step <= maxTotalSteps)
                 {
-                    await Task.Delay(delay).ConfigureAwait(false);
+                    if (step == maxActiveProtectSteps + 1)
+                    {
+                        ReleaseProtectionFlagIfOwner(myCts);
+                        Log.Instance.Trace($"Active eject protection window ended; continuing low-overhead background watch.");
+                    }
 
-                    if (_ensureDGPUEjectedIfNeededCancellationTokenSource.IsCancellationRequested)
+                    var delayMs = step <= maxActiveProtectSteps ? activeProtectDelayMs : backgroundWatchDelayMs;
+                    await Task.Delay(delayMs, token).ConfigureAwait(false);
+
+                    if (token.IsCancellationRequested)
                     {
                         Log.Instance.Trace($"Cancelled, aborting...");
                         break;
                     }
 
-                    var currentMode = await igpuModeFeature.GetStateAsync().ConfigureAwait(false);
-
-                    if (currentMode != IGPUModeState.IGPUOnly && currentMode != IGPUModeState.Auto)
+                    if (!await ShouldDGPUBeEjectedAsync().ConfigureAwait(false))
                     {
-                        Log.Instance.Trace($"Not in iGPU-only or Auto mode, aborting... [mode={currentMode}]");
+                        Log.Instance.Trace($"dGPU eject is no longer expected, aborting...");
                         break;
                     }
 
-                    if (currentMode == IGPUModeState.Auto)
-                    {
-                        if (await Power.IsPowerAdapterConnectedAsync().ConfigureAwait(false) == PowerAdapterStatus.Connected)
-                        {
-                            Log.Instance.Trace($"Auto mode with AC connected, no eject needed.");
-                            break;
-                        }
-                    }
-
-                    if (!await dgpuNotify.IsDGPUAvailableAsync().ConfigureAwait(false))
+                    var snapshot = Devices.GetNvidiaGpuPowerSnapshot(cachedInstanceId, out cachedInstanceId, inspectSiblings: true);
+                    if (snapshot.GpuState == NvidiaGpuKernelPowerState.NotPresent
+                        || !await dgpuNotify.IsDGPUAvailableAsync().ConfigureAwait(false))
                     {
                         Log.Instance.Trace($"dGPU already unavailable, aborting...");
                         break;
                     }
 
-                    Log.Instance.Trace($"Notifying dGPU... [retry={retry}, maxRetries={maxRetries}]");
+                    if (snapshot.GpuState == NvidiaGpuKernelPowerState.LowPower)
+                    {
+                        if (!snapshot.HasActiveSiblingDevice)
+                        {
+                            siblingWaitSteps = 0;
+                            Log.Instance.Trace($"dGPU and sibling devices are in low power; notifying BIOS... [step={step}/{maxTotalSteps}]");
+                            await dgpuNotify.NotifyAsync(false).ConfigureAwait(false);
+                        }
+                        else if (++siblingWaitSteps >= 3)
+                        {
+                            siblingWaitSteps = 0;
+                            Log.Instance.Trace($"dGPU is in low power while sibling device remains active ({snapshot.ActiveSiblingNames}); sending fallback BIOS notify... [step={step}/{maxTotalSteps}]");
+                            await dgpuNotify.NotifyAsync(false).ConfigureAwait(false);
+                        }
+                        else
+                        {
+                            Log.Instance.Trace($"Waiting for active PCIe sibling device(s) to enter D3: {snapshot.ActiveSiblingNames}");
+                        }
+                    }
+                    else
+                    {
+                        siblingWaitSteps = 0;
+                    }
 
-                    await dgpuNotify.NotifyAsync(false).ConfigureAwait(false);
-
-                    retry++;
+                    step++;
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                Log.Instance.Trace($"Cancelled, aborting...");
             }
             catch (Exception ex)
             {
@@ -242,12 +292,51 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
             }
             finally
             {
-                Interlocked.Exchange(ref _isEnsuringEjected, 0);
+                ReleaseProtectionFlagIfOwner(myCts);
             }
-        });
+        }, token);
     }
 
     public bool ShouldKeepDGPUAsleep() => Volatile.Read(ref _isEnsuringEjected) != 0;
+
+    private (CancellationTokenSource Cts, CancellationToken Token) ResetEnsureCancellationToken()
+    {
+        CancellationTokenSource? oldCts;
+        var newCts = new CancellationTokenSource();
+        lock (_ensureLock)
+        {
+            oldCts = _ensureDGPUEjectedIfNeededCancellationTokenSource;
+            _ensureDGPUEjectedIfNeededCancellationTokenSource = newCts;
+        }
+
+        oldCts?.Cancel();
+        oldCts?.Dispose();
+        return (newCts, newCts.Token);
+    }
+
+    private void ReleaseProtectionFlagIfOwner(CancellationTokenSource ownerCts)
+    {
+        lock (_ensureLock)
+        {
+            if (ReferenceEquals(_ensureDGPUEjectedIfNeededCancellationTokenSource, ownerCts))
+            {
+                Interlocked.Exchange(ref _isEnsuringEjected, 0);
+            }
+        }
+    }
+
+    private void CancelEnsureDgpuEjected()
+    {
+        CancellationTokenSource? oldCts;
+        lock (_ensureLock)
+        {
+            oldCts = _ensureDGPUEjectedIfNeededCancellationTokenSource;
+            _ensureDGPUEjectedIfNeededCancellationTokenSource = null;
+        }
+
+        oldCts?.Cancel();
+        oldCts?.Dispose();
+    }
 
     private async Task<bool> NeedsGraphicsDeviceSwitchAsync(HybridModeState target)
     {

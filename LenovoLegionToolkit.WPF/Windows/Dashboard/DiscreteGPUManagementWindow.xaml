@@ -173,6 +173,10 @@
                                     <Setter TargetName="_statusIcon" Property="Foreground" Value="{DynamicResource SystemFillColorSuccessBrush}" />
                                     <Setter TargetName="_statusText" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
                                 </DataTrigger>
+                                <DataTrigger Binding="{Binding IsTransientWake}" Value="True">
+                                    <Setter TargetName="_statusIcon" Property="Foreground" Value="{DynamicResource SystemFillColorCautionBrush}" />
+                                    <Setter TargetName="_statusText" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                </DataTrigger>
                             </DataTemplate.Triggers>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

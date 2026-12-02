@@ -49,6 +49,19 @@ public class GPUOverclockController
             return true;
         }
 
+        var hybridModeFeature = IoCContainer.Resolve<HybridModeFeature>();
+        if (hybridModeFeature.ShouldKeepDGPUAsleep())
+        {
+            return false;
+        }
+
+        var kernelPowerState = Devices.GetNvidiaGpuKernelPowerState(null, out _);
+        if (kernelPowerState == NvidiaGpuKernelPowerState.NotPresent
+            || (kernelPowerState == NvidiaGpuKernelPowerState.LowPower && await hybridModeFeature.ShouldDGPUBeEjectedAsync().ConfigureAwait(false)))
+        {
+            return false;
+        }
+
         var isSupported = NVAPI.IsAvailable();
 
         Log.Instance.Trace($"NVAPI status: {isSupported}.");
