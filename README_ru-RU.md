@@ -10,7 +10,7 @@
   [![Dev](https://img.shields.io/github/actions/workflow/status/LenovoLegionToolkit-Team/LenovoLegionToolkit/dev-release.yml?branch=dev&logo=github&logoColor=white&label=dev)](https://github.com/LenovoLegionToolkit-Team/LenovoLegionToolkit/actions/workflows/dev-release.yml)
   <br>
   [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)](https://github.com/LenovoLegionToolkit-Team/LenovoLegionToolkit)
-  [![Target](https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+  [![Target](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
   [![Architecture](https://img.shields.io/badge/Arch-x64-informational?logo=intel&logoColor=white)](https://github.com/LenovoLegionToolkit-Team/LenovoLegionToolkit)
   [![License](https://img.shields.io/github/license/LenovoLegionToolkit-Team/LenovoLegionToolkit?color=informational&logo=open-source-initiative&logoColor=white)](LICENSE)
   <br>
@@ -130,7 +130,7 @@ LLT работает оптимально в фоновом режиме. Пер
 #### Проблемы с .NET?
 
 Если установщик LLT не настроил .NET корректно:
-1. Перейдите на [https://dotnet.microsoft.com/en-us/download/dotnet/9.0](https://dotnet.microsoft.com/en-us/download/dotnet/9.0)
+1. Перейдите на [https://dotnet.microsoft.com/en-us/download/dotnet/10.0](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 2. Найдите раздел «.NET Desktop Runtime»
 3. Скачайте установщик x64 для Windows
 4. Запустите установщик
@@ -140,11 +140,11 @@ LLT работает оптимально в фоновом режиме. Пер
 
 После этого откройте Терминал и введите: `dotnet --info`. В выводе найдите раздел `.NET runtimes installed`. Вы должны увидеть строки вида:
 
-`Microsoft.NETCore.App 9.0.0 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]`
+`Microsoft.NETCore.App 10.0.0 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]`
 
 и
 
-`Microsoft.WindowsDesktop.App 9.0.0 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]`
+`Microsoft.WindowsDesktop.App 10.0.0 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]`
 
 Точная версия может отличаться, но мажорная версия должна быть `9.x.x`. Если после этих шагов LLT всё ещё сообщает об ошибке .NET, проблема в конфигурации вашей системы, а не в утилите.
 

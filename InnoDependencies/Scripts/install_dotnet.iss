@@ -1,8 +1,8 @@
 #define DotNetPrettyName "Microsoft .NET Desktop Runtime"
-#define DotNetName "Microsoft.WindowsDesktop.App 11"
-#define DotNetVersion "11.0.0"
-#define DotNetURL "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/11.0.0/windowsdesktop-runtime-11.0.0-win-x64.exe"
-#define DotNetExeName "dotnet11.exe"
+#define DotNetName "Microsoft.WindowsDesktop.App 10"
+#define DotNetVersion "10.0.15"
+#define DotNetURL "https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.15/windowsdesktop-runtime-10.0.15-win-x64.exe"
+#define DotNetExeName "dotnet10.exe"
 #define DotNetExeArgs "/install /repair /passive /norestart"
 
 [Code]
