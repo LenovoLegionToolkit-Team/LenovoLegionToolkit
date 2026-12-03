@@ -146,7 +146,7 @@ ve
 
 `Microsoft.WindowsDesktop.App 10.0.0 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]`
 
-Tam sürüm numarası farklı olabilir ancak `9.x.x` olduğu sürece sorun yoktur. Bu adımlardan sonra LLT başlangıçta hâlâ .NET'in bulunamadığına dair bir hata gösteriyorsa sorun LLT'de değil makinenizdedir.
+Tam sürüm numarası farklı olabilir ancak `10.x.x` olduğu sürece sorun yoktur. Bu adımlardan sonra LLT başlangıçta hâlâ .NET'in bulunamadığına dair bir hata gösteriyorsa sorun LLT'de değil makinenizdedir.
 
 #### Test etmeye yardımcı olmak ister misiniz?
 
