@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using System.Threading.Tasks;
+using LenovoLegionToolkit.Lib.Extensions;
 
 // ReSharper disable InconsistentNaming
 // ReSharper disable StringLiteralTypo
@@ -68,6 +69,29 @@ public static partial class WMI
                 $"SELECT * FROM LENOVO_FAN_TABLE_DATA WHERE Sensor_ID = {sensorId} AND Fan_Id = {fanID}",
                 pdc => Convert.ToInt32(pdc["DefaultFanMaxSpeed"].Value)).ConfigureAwait(false);
             return result.Max();
+        }
+
+        private static readonly string[] FanMaxSpeedPropertyNames = ["CurrentFanMaxSpeed", "DefaultFanMaxSpeed"];
+
+        public static async Task<int> GetFanMaxSpeedAsync(int sensorId, int fanId)
+        {
+            var result = await ReadAsync("root\\WMI",
+                $"SELECT * FROM LENOVO_FAN_TABLE_DATA WHERE Sensor_ID = {sensorId} AND Fan_Id = {fanId}",
+                pdc =>
+                {
+                    foreach (var propertyName in FanMaxSpeedPropertyNames)
+                    {
+                        if (!pdc.Contains(propertyName) || pdc[propertyName].Value is null)
+                            continue;
+
+                        var value = Convert.ToInt32(pdc[propertyName].Value);
+                        if (value > 0)
+                            return value;
+                    }
+
+                    return -1;
+                }).ConfigureAwait(false);
+            return result.DefaultIfEmpty(-1).Max();
         }
     }
 }

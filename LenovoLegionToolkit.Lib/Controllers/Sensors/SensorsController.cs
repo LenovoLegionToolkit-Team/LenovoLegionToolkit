@@ -19,8 +19,7 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
 
     private enum MaxFanSpeedSource
     {
-        CurrentTable,
-        DefaultTable,
+        FanTable,
         FanTestData
     }
 
@@ -47,7 +46,7 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
             SystemFans: [new(1, 4, CapabilityID.SystemCurrentFanSpeed, 1), new(5, 5, CapabilityID.ExtraSystemCurrentFanSpeed, 2)],
             TemperatureSource: ValueSource.Capability,
             FanSpeedSource: ValueSource.Capability,
-            MaxFanSpeedSource: MaxFanSpeedSource.CurrentTable,
+            MaxFanSpeedSource: MaxFanSpeedSource.FanTable,
             CpuTemperatureSensorId: 0,
             GpuTemperatureSensorId: 0,
             HasMotherboardTemperature: true),
@@ -58,7 +57,7 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
             SystemFans: [new(4, 4, CapabilityID.SystemCurrentFanSpeed, 1)],
             TemperatureSource: ValueSource.Capability,
             FanSpeedSource: ValueSource.Capability,
-            MaxFanSpeedSource: MaxFanSpeedSource.CurrentTable,
+            MaxFanSpeedSource: MaxFanSpeedSource.FanTable,
             CpuTemperatureSensorId: 0,
             GpuTemperatureSensorId: 0,
             HasMotherboardTemperature: true),
@@ -69,7 +68,7 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
             SystemFans: [],
             TemperatureSource: ValueSource.Capability,
             FanSpeedSource: ValueSource.Capability,
-            MaxFanSpeedSource: MaxFanSpeedSource.CurrentTable,
+            MaxFanSpeedSource: MaxFanSpeedSource.FanTable,
             CpuTemperatureSensorId: 0,
             GpuTemperatureSensorId: 0,
             HasMotherboardTemperature: true),
@@ -80,7 +79,7 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
             SystemFans: [],
             TemperatureSource: ValueSource.Capability,
             FanSpeedSource: ValueSource.Capability,
-            MaxFanSpeedSource: MaxFanSpeedSource.CurrentTable,
+            MaxFanSpeedSource: MaxFanSpeedSource.FanTable,
             CpuTemperatureSensorId: 0,
             GpuTemperatureSensorId: 0,
             HasMotherboardTemperature: false),
@@ -91,7 +90,7 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
             SystemFans: [],
             TemperatureSource: ValueSource.FanMethod,
             FanSpeedSource: ValueSource.FanMethod,
-            MaxFanSpeedSource: MaxFanSpeedSource.CurrentTable,
+            MaxFanSpeedSource: MaxFanSpeedSource.FanTable,
             CpuTemperatureSensorId: 3,
             GpuTemperatureSensorId: 4,
             HasMotherboardTemperature: false),
@@ -102,7 +101,7 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
             SystemFans: [],
             TemperatureSource: ValueSource.FanMethod,
             FanSpeedSource: ValueSource.FanMethod,
-            MaxFanSpeedSource: MaxFanSpeedSource.DefaultTable,
+            MaxFanSpeedSource: MaxFanSpeedSource.FanTable,
             CpuTemperatureSensorId: 3,
             GpuTemperatureSensorId: 4,
             HasMotherboardTemperature: false)
@@ -122,6 +121,7 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
 
     private readonly SemaphoreSlim _initSemaphore = new(1, 1);
     private Profile? _profile;
+    private bool _initialized;
 
     protected override IReadOnlyList<SystemFanDefinition> SystemFanDefinitions => _profile?.SystemFans ?? [];
 
@@ -130,29 +130,47 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
         await _initSemaphore.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (_profile is not null)
+            if (_initialized)
             {
+                return _profile is not null;
+            }
+
+            Profile? fallback = null;
+            foreach (var candidate in await GetCandidateProfilesAsync().ConfigureAwait(false))
+            {
+                var (fanSpeedOk, maxFanSpeedOk) = await ProbeProfileAsync(candidate).ConfigureAwait(false);
+                if (!fanSpeedOk)
+                {
+                    continue;
+                }
+
+                if (maxFanSpeedOk)
+                {
+                    _profile = candidate;
+                    _initialized = true;
+                    return true;
+                }
+
+                if (candidate.MaxFanSpeedSource == MaxFanSpeedSource.FanTable)
+                {
+                    fallback ??= candidate;
+                }
+            }
+
+            if (fallback is not null)
+            {
+                _profile = fallback;
+                _initialized = true;
                 return true;
             }
 
-            var profile = await FindFanTableProfileAsync().ConfigureAwait(false);
-            if (profile is null && await HasFanTestDataAsync().ConfigureAwait(false))
-            {
-                profile = FanTestDataProfile;
-            }
-
-            if (profile is null)
-            {
-                return false;
-            }
-
-            _profile = profile;
-            _ = await base.GetFanSpeedsAsync().ConfigureAwait(false);
-            return true;
+            _initialized = true;
+            return false;
         }
         catch (Exception ex)
         {
             _profile = null;
+            _initialized = true;
             Log.Instance.Trace($"Error checking support. [type={GetType().Name}]", ex);
             return false;
         }
@@ -191,9 +209,23 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
     protected override Task<int> GetGpuCurrentTemperatureAsync() =>
         GetTemperatureAsync(GetProfile().TemperatureSource, CapabilityID.GpuCurrentTemperature, GetProfile().GpuTemperatureSensorId);
 
-    protected override Task<int> GetMotherboardTemperatureAsync() => GetProfile().HasMotherboardTemperature
-        ? GetCapabilityValueAsync(CapabilityID.MotherboardCurrentTemperature)
-        : Task.FromResult(-1);
+    protected override async Task<int> GetMotherboardTemperatureAsync()
+    {
+        if (!GetProfile().HasMotherboardTemperature)
+        {
+            return -1;
+        }
+
+        try
+        {
+            var value = await GetCapabilityValueAsync(CapabilityID.MotherboardCurrentTemperature).ConfigureAwait(false);
+            return value < 1 ? -1 : value;
+        }
+        catch
+        {
+            return -1;
+        }
+    }
 
     protected override Task<int> GetCpuCurrentFanSpeedAsync() =>
         GetFanSpeedAsync(GetProfile().FanSpeedSource, CapabilityID.CpuCurrentFanSpeed, GetProfile().Cpu.FanId);
@@ -211,23 +243,31 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
 
     protected override Task<int> GetGpuMaxFanSpeedAsync() => GetMaxFanSpeedAsync(GetProfile(), GetProfile().Gpu);
 
-    private static async Task<Profile?> FindFanTableProfileAsync()
+    private static async Task<IReadOnlyList<Profile>> GetCandidateProfilesAsync()
     {
+        var candidates = new List<Profile>();
+
         try
         {
             var data = await WMI.LenovoFanTableData.ReadAsync().ConfigureAwait(false);
-            return SelectFanTableProfile(data.Select(item => ((int)item.sensorId, (int)item.fanId)));
+            var endpoints = data.Select(item => new FanTableEndpoint(item.sensorId, item.fanId)).ToHashSet();
+            candidates.AddRange(SelectFanTableProfiles(endpoints));
         }
-        catch
+        catch (Exception ex)
         {
-            return null;
+            Log.Instance.Trace($"Failed to read fan table profiles.", ex);
         }
+
+        if (await HasFanTestDataAsync().ConfigureAwait(false))
+        {
+            candidates.Add(FanTestDataProfile);
+        }
+
+        return candidates;
     }
 
-    private static Profile? SelectFanTableProfile(IEnumerable<(int sensorId, int fanId)> data)
+    private static IEnumerable<Profile> SelectFanTableProfiles(HashSet<FanTableEndpoint> endpoints)
     {
-        var endpoints = data.Select(item => new FanTableEndpoint(item.sensorId, item.fanId)).ToHashSet();
-
         foreach (var profile in FanTableProfiles)
         {
             if (!GetRequiredEndpoints(profile).All(endpoints.Contains))
@@ -244,10 +284,32 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
                 continue;
             }
 
-            return profile with { SystemFans = systemFans };
+            yield return profile with { SystemFans = systemFans };
         }
+    }
 
-        return null;
+    private static async Task<(bool FanSpeedOk, bool MaxFanSpeedOk)> ProbeProfileAsync(Profile profile)
+    {
+        try
+        {
+            var cpuSpeed = await GetFanSpeedAsync(profile.FanSpeedSource, CapabilityID.CpuCurrentFanSpeed, profile.Cpu.FanId).ConfigureAwait(false);
+            var gpuSpeed = await GetFanSpeedAsync(profile.FanSpeedSource, CapabilityID.GpuCurrentFanSpeed, profile.Gpu.FanId).ConfigureAwait(false);
+            if (cpuSpeed < 0 && gpuSpeed < 0)
+            {
+                return (false, false);
+            }
+
+            var cpuMax = await GetMaxFanSpeedAsync(profile, profile.Cpu).ConfigureAwait(false);
+            var gpuMax = await GetMaxFanSpeedAsync(profile, profile.Gpu).ConfigureAwait(false);
+            return (true, cpuMax > 0 || gpuMax > 0);
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace(
+                $"Profile probe failed. [fanSpeedSource={profile.FanSpeedSource}, maxFanSpeedSource={profile.MaxFanSpeedSource}]",
+                ex);
+            return (false, false);
+        }
     }
 
     private static async Task<bool> HasFanTestDataAsync()
@@ -265,15 +327,22 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
 
     private static async Task<int> GetTemperatureAsync(ValueSource source, CapabilityID capabilityId, int sensorId)
     {
-        var value = source switch
+        try
         {
-            ValueSource.None => -1,
-            ValueSource.Capability => await WMI.LenovoOtherMethod.GetFeatureValueAsync(capabilityId).ConfigureAwait(false),
-            ValueSource.FanMethod => await WMI.LenovoFanMethod.FanGetCurrentSensorTemperatureAsync(sensorId).ConfigureAwait(false),
-            _ => -1
-        };
+            var value = source switch
+            {
+                ValueSource.None => -1,
+                ValueSource.Capability => await WMI.LenovoOtherMethod.GetFeatureValueAsync(capabilityId).ConfigureAwait(false),
+                ValueSource.FanMethod => await WMI.LenovoFanMethod.FanGetCurrentSensorTemperatureAsync(sensorId).ConfigureAwait(false),
+                _ => -1
+            };
 
-        return value < 1 ? -1 : value;
+            return value < 1 ? -1 : value;
+        }
+        catch
+        {
+            return -1;
+        }
     }
 
     private static Task<int> GetFanSpeedAsync(ValueSource source, CapabilityID capabilityId, int fanId) => source switch
@@ -288,8 +357,7 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
 
     private static Task<int> GetMaxFanSpeedAsync(Profile profile, FanTableEndpoint endpoint) => profile.MaxFanSpeedSource switch
     {
-        MaxFanSpeedSource.CurrentTable => WMI.LenovoFanMethod.GetCurrentFanMaxSpeedAsync(endpoint.SensorId, endpoint.FanId),
-        MaxFanSpeedSource.DefaultTable => WMI.LenovoFanMethod.GetDefaultFanMaxSpeedAsync(endpoint.SensorId, endpoint.FanId),
+        MaxFanSpeedSource.FanTable => WMI.LenovoFanMethod.GetFanMaxSpeedAsync(endpoint.SensorId, endpoint.FanId),
         MaxFanSpeedSource.FanTestData => WMI.LenovoFanTestData.GetFanMaxSpeedAsync(endpoint.FanId),
         _ => Task.FromResult(-1)
     };
