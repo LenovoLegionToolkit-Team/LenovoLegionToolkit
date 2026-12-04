@@ -189,10 +189,10 @@ public partial class GodModeSettingsWindow
                 Presets = newPresets.AsReadOnlyDictionary(),
             };
 
-            var result = await Task.Run(() => ApplySettingsAsync(newState));
-            UpdateSoftwareWarnings(result.Software);
+            var (result, software) = await Task.Run(() => ApplySettingsAsync(newState));
+            UpdateSoftwareWarnings(software);
 
-            if (!result.Applied)
+            if (result == GodModeApplyResult.SoftwareConflict)
             {
                 return null;
             }
@@ -202,7 +202,13 @@ public partial class GodModeSettingsWindow
                 await _fnqLoopControl.SaveAsync();
             }
 
-            return result.Software;
+            if (result == GodModeApplyResult.GpuPowerTargetNotApplied)
+            {
+                await _snackBar.ShowAsync(Resource.Warning, Resource.GodModeSettingsWindow_GpuPowerTargetNotApplied);
+                return null;
+            }
+
+            return software;
         }
         catch (Exception ex)
         {
@@ -235,7 +241,7 @@ public partial class GodModeSettingsWindow
         return target.WithValue(value);
     }
 
-    private async Task<(bool Applied, SoftwareStatuses Software)> ApplySettingsAsync(GodModeState state)
+    private async Task<(GodModeApplyResult Result, SoftwareStatuses Software)> ApplySettingsAsync(GodModeState state)
     {
         var mi = await Compatibility.GetMachineInformationAsync().ConfigureAwait(false);
         if (mi.Properties.GodModePlatform != GodModePlatform.NonGaming &&

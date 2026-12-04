@@ -4150,6 +4150,15 @@ namespace LenovoLegionToolkit.WPF.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The preset was saved. The GPU power target could not be applied. You can try again when the discrete GPU is active..
+        /// </summary>
+        public static string GodModeSettingsWindow_GpuPowerTargetNotApplied {
+            get {
+                return ResourceManager.GetString("GodModeSettingsWindow_GpuPowerTargetNotApplied", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Custom Mode settings will not be applied correctly when Legion Space or its services are running..
         /// </summary>
         public static string GodModeSettingsWindow_LegionSpaceWarning_Title {
