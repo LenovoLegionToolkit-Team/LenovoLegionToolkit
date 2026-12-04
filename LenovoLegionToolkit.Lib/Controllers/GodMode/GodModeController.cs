@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using LenovoLegionToolkit.Lib.Extensions;
 using LenovoLegionToolkit.Lib.Features;
+using LenovoLegionToolkit.Lib.Features.Hybrid;
 using LenovoLegionToolkit.Lib.Resources;
 using LenovoLegionToolkit.Lib.Settings;
 using LenovoLegionToolkit.Lib.SoftwareDisabler;
@@ -380,6 +381,7 @@ public class GodModeController(
         var fanTable = preset.FanTable ?? await GetDefaultFanTableAsync().ConfigureAwait(false);
         var fanFullSpeed = preset.FanFullSpeed ?? false;
 
+        var applied = true;
         foreach (var cap in config.Capabilities)
         {
             var stepperValue = GetStepperValueForStorePreset(preset, cap.PropertyName);
@@ -397,7 +399,7 @@ public class GodModeController(
                         value -= 55;
                     }
 
-                    await SetCapabilityValueAsync(cap, value.Value, config.CapabilityIdMask).ConfigureAwait(false);
+                    applied &= await TrySetCapabilityValueAsync(cap, value.Value, config.CapabilityIdMask).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -413,7 +415,7 @@ public class GodModeController(
                 try
                 {
                     Log.Instance.Trace($"Applying default {cap.PropertyName} ({cap.RawId:X}): {defaultValue}...");
-                    await SetCapabilityValueAsync(cap, defaultValue.Value, config.CapabilityIdMask).ConfigureAwait(false);
+                    applied &= await TrySetCapabilityValueAsync(cap, defaultValue.Value, config.CapabilityIdMask).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -434,6 +436,13 @@ public class GodModeController(
         if (config.Platform == GodModePlatform.Legion)
         {
             await ApplyOcIfNeededAsync(preset).ConfigureAwait(false);
+        }
+
+        if (!applied)
+        {
+            await IoCContainer.Resolve<PowerModeFeature>().EnsureCorrectWindowsPowerSettingsAreSetAsync(preset, true, vantageStatus).ConfigureAwait(false);
+            Log.Instance.Trace($"State partially applied because the GPU power target could not be set. [name={preset.Name}, id={presetId}]");
+            return false;
         }
 
         await RaisePresetChanged(presetId, vantageStatus).ConfigureAwait(false);
@@ -827,12 +836,14 @@ public class GodModeController(
             return;
         }
 
-        if (config.Capabilities.Any(IsNvApiCapability) || GetNativePowerTarget(config) is not null)
+        if (!IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep()
+            && (config.Capabilities.Any(IsNvApiCapability) || GetNativePowerTarget(config) is not null))
         {
             try
             {
                 Log.Instance.Trace($"Resetting PCF power target offset for power mode {state}...");
-                await ResetTotalProcessingPowerTargetOffsetAsync().ConfigureAwait(false);
+                if (!await TryResetTotalProcessingPowerTargetOffsetAsync().ConfigureAwait(false))
+                    Log.Instance.Trace($"GPU polling paused during PCF power target reset for {state}.");
             }
             catch (Exception ex)
             {
@@ -1196,57 +1207,68 @@ public class GodModeController(
         return capability.CapabilityId.GetType() == typeof(NvApiCapabilityID);
     }
 
-    private static Task<int> GetCapabilityValueAsync(GodModeCapabilityEntry capability, uint mask) =>
+    private static async Task<int> GetCapabilityValueAsync(GodModeCapabilityEntry capability, uint mask) =>
         IsNvApiCapability(capability)
-            ? GetPcfTotalProcessingPowerTargetOffsetAsync()
-            : GetValueAsync(capability.RawId, mask);
+            ? await GetPcfTotalProcessingPowerTargetOffsetAsync().ConfigureAwait(false) ?? capability.DefaultValue
+            : await GetValueAsync(capability.RawId, mask).ConfigureAwait(false);
 
-    private async Task SetCapabilityValueAsync(GodModeCapabilityEntry capability, int value, uint mask)
+    private async Task<bool> TrySetCapabilityValueAsync(GodModeCapabilityEntry capability, int value, uint mask)
     {
+        var isNvApiCapability = IsNvApiCapability(capability);
         if (capability.PropertyName == nameof(GodModePreset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline))
         {
             if (value > byte.MaxValue)
             {
+                if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep())
+                    return false;
+
                 if (!IsPcfAvailable())
                 {
                     Log.Instance.Trace($"Cannot apply {capability.PropertyName} above {byte.MaxValue} without NVIDIA PCF support. [value={value}]");
                     _hasCapabilityErrors = true;
-                    return;
+                    return false;
                 }
 
                 try
                 {
-                    await SetPcfTotalProcessingPowerTargetOffsetAsync(value).ConfigureAwait(false);
+                    return await TrySetPcfTotalProcessingPowerTargetOffsetAsync(value).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is NVIDIAApiException || ex is NVIDIANotSupportedException)
                 {
                     Log.Instance.Trace($"Failed to apply {capability.PropertyName} through NVIDIA PCF. [value={value}]", ex);
                     _hasCapabilityErrors = true;
+                    return false;
                 }
-
-                return;
             }
 
-            if (IsPcfAvailable())
-                await ResetPcfPowerTargetOffsetIfNeededAsync(value).ConfigureAwait(false);
+            if (!isNvApiCapability && _pcfAvailable != false)
+            {
+                if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep())
+                    return false;
+
+                if (IsPcfAvailable() && !await TryResetPcfPowerTargetOffsetIfNeededAsync(value).ConfigureAwait(false))
+                    return false;
+            }
         }
 
-        if (IsNvApiCapability(capability))
-            await SetPcfTotalProcessingPowerTargetOffsetAsync(value).ConfigureAwait(false);
-        else
-            await SetValueAsync(capability.RawId, value, mask).ConfigureAwait(false);
+        if (isNvApiCapability)
+            return await TrySetPcfTotalProcessingPowerTargetOffsetAsync(value).ConfigureAwait(false);
+
+        await SetValueAsync(capability.RawId, value, mask).ConfigureAwait(false);
+        return true;
     }
 
-    private async Task ResetPcfPowerTargetOffsetIfNeededAsync(int value)
+    private async Task<bool> TryResetPcfPowerTargetOffsetIfNeededAsync(int value)
     {
         try
         {
-            if (await GetPcfTotalProcessingPowerTargetOffsetAsync().ConfigureAwait(false) != value)
-                await ResetTotalProcessingPowerTargetOffsetAsync().ConfigureAwait(false);
+            var offset = await GetPcfTotalProcessingPowerTargetOffsetAsync().ConfigureAwait(false);
+            return offset.HasValue && (offset == value || await TryResetTotalProcessingPowerTargetOffsetAsync().ConfigureAwait(false));
         }
         catch (Exception ex) when (ex is NVIDIAApiException || ex is NVIDIANotSupportedException)
         {
             Log.Instance.Trace($"Failed to release the NVIDIA PCF power target offset.", ex);
+            return false;
         }
     }
 
@@ -1270,7 +1292,7 @@ public class GodModeController(
         if (_pcfAvailable is { } available)
             return available;
 
-        if (!NVAPI.IsAvailable())
+        if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep() || !NVAPI.IsAvailable())
             return false;
 
         available = false;
@@ -1301,8 +1323,11 @@ public class GodModeController(
         return new StepperValue(closestValue, 0, 0, 0, capability.Steps, capability.DefaultValue);
     }
 
-    private static Task<int> GetPcfTotalProcessingPowerTargetOffsetAsync() => Task.Run(() =>
+    private static Task<int?> GetPcfTotalProcessingPowerTargetOffsetAsync() => Task.Run<int?>(() =>
     {
+        if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep())
+            return null;
+
         using var controller = new PcfPowerController();
         var offsetInWatts = CalculatePcfTotalProcessingPowerTargetOffsetInWatts(controller.GetPowerValues());
         Log.Instance.Trace($"Read GPU TPP target offset through NVAPI PCF. [offset={offsetInWatts}W]");
@@ -1322,20 +1347,32 @@ public class GodModeController(
         return checked((int)(((long)targetInMilliwatts - baselineInMilliwatts) / 1000));
     }
 
-    private static Task SetPcfTotalProcessingPowerTargetOffsetAsync(int offsetInWatts) => Task.Run(() =>
+    private static Task<bool> TrySetPcfTotalProcessingPowerTargetOffsetAsync(int offsetInWatts) => Task.Run(() =>
     {
+        var hybridModeFeature = IoCContainer.Resolve<HybridModeFeature>();
+        if (hybridModeFeature.ShouldKeepDGPUAsleep())
+            return false;
+
         using var controller = new PcfPowerController();
-        Log.Instance.Trace($"Writing GPU TPP target offset through NVAPI PCF. [offset={offsetInWatts}W]");
         var values = controller.GetPowerValues();
         var targetInMilliwatts = checked((uint)(values.ACDefaultGPULimitInMilliwatts + offsetInWatts * 1000));
+        if (hybridModeFeature.ShouldKeepDGPUAsleep())
+            return false;
+
+        Log.Instance.Trace($"Writing GPU TPP target offset through NVAPI PCF. [offset={offsetInWatts}W]");
         controller.SetPowerField(PcfPowerFields.ACTargetTPPLimit, targetInMilliwatts);
+        return true;
     });
 
-    private static Task ResetTotalProcessingPowerTargetOffsetAsync() => Task.Run(() =>
+    private static Task<bool> TryResetTotalProcessingPowerTargetOffsetAsync() => Task.Run(() =>
     {
+        if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep())
+            return false;
+
         using var controller = new PcfPowerController();
         Log.Instance.Trace($"Resetting GPU TPP target offset through NVAPI PCF.");
         controller.ResetPowerField(PcfPowerFields.ACTargetTPPLimit);
+        return true;
     });
 
     private static CapabilityID AdjustCapabilityIdForPowerMode(CapabilityID id, PowerModeState powerMode)
@@ -1529,9 +1566,7 @@ public class GodModeController(
         }
 
         var config = _config;
-        var useNvApiCapabilities = !config.Capabilities.Any(IsNvApiCapability) || NVAPI.IsAvailable();
-
-        if (useNvApiCapabilities)
+        if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep() || !config.Capabilities.Any(IsNvApiCapability) || NVAPI.IsAvailable())
             return config;
 
         Log.Instance.Trace($"NVAPI is not available, removing NVAPI capabilities...");
