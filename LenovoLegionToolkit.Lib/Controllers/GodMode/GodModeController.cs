@@ -199,7 +199,7 @@ public class GodModeController(
     public async Task ApplyStateAsync()
         => await ApplyStateWithResultAsync().ConfigureAwait(false);
 
-    public async Task<(bool Applied, SoftwareStatuses Software)> ApplyStateWithResultAsync(GodModeState? state = null)
+    public async Task<(GodModeApplyResult Result, SoftwareStatuses Software)> ApplyStateWithResultAsync(GodModeState? state = null)
     {
         await _applyLock.WaitAsync().ConfigureAwait(false);
         try
@@ -209,11 +209,11 @@ public class GodModeController(
 
             var config = await GetConfigAsync().ConfigureAwait(false);
             var statuses = await GetSoftwareStatusesAsync().ConfigureAwait(false);
-            var applied = config.Platform == GodModePlatform.LegacyLegion
+            var result = config.Platform == GodModePlatform.LegacyLegion
                 ? await ApplyStateLegacyAsync(statuses).ConfigureAwait(false)
                 : await ApplyStateDataDrivenAsync(config, statuses).ConfigureAwait(false);
 
-            return (applied, statuses);
+            return (result, statuses);
         }
         finally
         {
@@ -221,12 +221,12 @@ public class GodModeController(
         }
     }
 
-    private async Task<bool> ApplyStateLegacyAsync(SoftwareStatuses statuses)
+    private async Task<GodModeApplyResult> ApplyStateLegacyAsync(SoftwareStatuses statuses)
     {
         if (statuses.LegionZone == SoftwareStatus.Enabled)
         {
             Log.Instance.Trace($"Can't correctly apply state when Legion Zone is running.");
-            return false;
+            return GodModeApplyResult.SoftwareConflict;
         }
 
         Log.Instance.Trace($"Applying state...");
@@ -266,7 +266,7 @@ public class GodModeController(
 
         await RaisePresetChanged(presetId, statuses.Vantage).ConfigureAwait(false);
         Log.Instance.Trace($"State applied. [name={preset.Name}, id={presetId}]");
-        return true;
+        return GodModeApplyResult.Applied;
     }
 
     private static async Task TryApplyAsync(string name, StepperValue? value, Func<int, Task> set, bool rethrow)
@@ -334,7 +334,7 @@ public class GodModeController(
         }
     }
 
-    private async Task<bool> ApplyStateDataDrivenAsync(GodModePlatformConfiguration config, SoftwareStatuses statuses)
+    private async Task<GodModeApplyResult> ApplyStateDataDrivenAsync(GodModePlatformConfiguration config, SoftwareStatuses statuses)
     {
         var mi = await GetMachineInformationAsync().ConfigureAwait(false);
 
@@ -343,7 +343,7 @@ public class GodModeController(
         if (vantageStatus == SoftwareStatus.Enabled)
         {
             Log.Instance.Trace($"Can't correctly apply state when Vantage is running.");
-            return false;
+            return GodModeApplyResult.SoftwareConflict;
         }
 
         if (config.Platform == GodModePlatform.Legion)
@@ -353,14 +353,14 @@ public class GodModeController(
                 if (legionSpaceStatus == SoftwareStatus.Enabled)
                 {
                     Log.Instance.Trace($"Can't correctly apply state when Legion Space is running.");
-                    return false;
+                    return GodModeApplyResult.SoftwareConflict;
                 }
             }
 
             if (legionZoneStatus == SoftwareStatus.Enabled)
             {
                 Log.Instance.Trace($"Can't correctly apply state when Legion Zone is running.");
-                return false;
+                return GodModeApplyResult.SoftwareConflict;
             }
         }
 
@@ -442,12 +442,12 @@ public class GodModeController(
         {
             await IoCContainer.Resolve<PowerModeFeature>().EnsureCorrectWindowsPowerSettingsAreSetAsync(preset, true, vantageStatus).ConfigureAwait(false);
             Log.Instance.Trace($"State partially applied because the GPU power target could not be set. [name={preset.Name}, id={presetId}]");
-            return false;
+            return GodModeApplyResult.GpuPowerTargetNotApplied;
         }
 
         await RaisePresetChanged(presetId, vantageStatus).ConfigureAwait(false);
         Log.Instance.Trace($"State applied. [name={preset.Name}, id={presetId}]");
-        return true;
+        return GodModeApplyResult.Applied;
     }
 
     private async Task ApplyFanSettingsAsync(GodModePlatformConfiguration config, FanTable fanTable, bool fanFullSpeed)

@@ -212,6 +212,13 @@ public enum FnLockState
     On
 }
 
+public enum GodModeApplyResult
+{
+    Applied,
+    SoftwareConflict,
+    GpuPowerTargetNotApplied
+}
+
 public enum GodModePlatform
 {
     LegacyLegion,
