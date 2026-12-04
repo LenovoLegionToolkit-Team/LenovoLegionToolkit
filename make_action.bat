@@ -1,5 +1,5 @@
 @echo off
-dotnet restore LenovoLegionToolkit.sln || exit /b
+dotnet restore --no-http-cache LenovoLegionToolkit.sln || exit /b
 
 SET VERSION=0.0.1
 IF NOT "%1"=="" IF /I NOT "%1"=="raw" SET VERSION=%1
