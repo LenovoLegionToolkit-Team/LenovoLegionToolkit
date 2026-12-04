@@ -136,7 +136,7 @@ Herhangi bir nedenle LLT yükleyicisi .NET'i düzgün kuramadıysa:
 4. Yükleyiciyi çalıştırın
 
 > [!NOTE]
-> LLT'yi Scoop üzerinden kurduysanız .NET 9 bağımlılık olarak otomatik kurulmuş olmalıdır. Herhangi bir sorun çıkarsa tüm paketleri güncellemek için önce `scoop update`, ardından `scoop update *` komutunu kullanın ve `--force` argümanıyla LLT'yi yeniden kurmayı deneyin.
+> LLT'yi Scoop üzerinden kurduysanız .NET 10 bağımlılık olarak otomatik kurulmuş olmalıdır. Herhangi bir sorun çıkarsa tüm paketleri güncellemek için önce `scoop update`, ardından `scoop update *` komutunu kullanın ve `--force` argümanıyla LLT'yi yeniden kurmayı deneyin.
 
 Bu adımları izledikten sonra Terminal'i açıp `dotnet --info` yazabilirsiniz. Çıktıda `.NET runtimes installed` bölümüne bakın, bu bölümde şuna benzer satırlar görmelisiniz:
 

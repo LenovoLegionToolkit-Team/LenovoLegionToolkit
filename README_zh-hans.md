@@ -137,7 +137,7 @@
 4. 运行安装程序并按照指引进行安装。
 
 > [!NOTE]
-> 如果你是使用 Scoop 安装了 LLT，.NET 9 依赖应该已经被自动安装。如果它没有被安装或 LLT 无法正常启动，可以先使用 `scoop update` 更新 Scoop 及其 bucket，再使用 `scoop update *` 更新所有已安装的软件包，并加上 `--force` 参数以强制重新安装 LLT。
+> 如果你是使用 Scoop 安装了 LLT，.NET 10 依赖应该已经被自动安装。如果它没有被安装或 LLT 无法正常启动，可以先使用 `scoop update` 更新 Scoop 及其 bucket，再使用 `scoop update *` 更新所有已安装的软件包，并加上 `--force` 参数以强制重新安装 LLT。
 
 
 在完成这些步骤后，你可以打开终端并输入： `dotnet --info`。在输出中寻找 "已安装的 .NET 运行时 "部分，你应该能看到类似的内容：

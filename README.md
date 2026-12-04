@@ -136,7 +136,7 @@ If for whatever reason LLT installer did not setup .NET properly:
 4. Run the installer
 
 > [!NOTE]
-> If you installed LLT from Scoop, .NET 11 should have been installed automatically as a dependency. If anything fails, use `scoop update` followed by `scoop update *` to update all packages and try to reinstall LLT with `--force` argument.
+> If you installed LLT from Scoop, .NET 10 should have been installed automatically as a dependency. If anything fails, use `scoop update` followed by `scoop update *` to update all packages and try to reinstall LLT with `--force` argument.
 
 After following these steps, you can open Terminal and type: `dotnet --info`. In the output look for section `.NET runtimes installed`, in this section you should see something like:
 
