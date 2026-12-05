@@ -183,7 +183,7 @@
     <value>Кращі результати</value>
   </data>
   <data name="BestPowerEfficiency" xml:space="preserve">
-    <value>Ефективність найкращої потужності</value>
+    <value>Найвища ефективність енергоспоживання</value>
   </data>
   <data name="CustomFanCurveControl_Fan_CPU" xml:space="preserve">
     <value>Вентилятор ЦП</value>
@@ -220,58 +220,58 @@
     <value>ГБ</value>
   </data>
   <data name="GPUController_Coproc_Blocker_ActiveResources" xml:space="preserve">
-    <value>Programs still holding GPU resources</value>
+    <value>Програми все ще утримують ресурси ГП</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DeviceCheck" xml:space="preserve">
-    <value>Display or hardware connection checks</value>
+    <value>Перевірки дисплея або апаратного з'єднання</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DriverBusy" xml:space="preserve">
-    <value>Background NVIDIA driver tasks</value>
+    <value>Фонові завдання драйвера NVIDIA</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DriverNotReady" xml:space="preserve">
-    <value>Incomplete driver sleep preparation</value>
+    <value>Незавершена підготовка драйвера до сну</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DriverQuery" xml:space="preserve">
-    <value>Software querying GPU status</value>
+    <value>Програми опитують стан ГП</value>
   </data>
   <data name="GPUController_Coproc_Blocker_EngineActive" xml:space="preserve">
-    <value>Active GPU engine</value>
+    <value>Активний рушій ГП</value>
   </data>
   <data name="GPUController_Coproc_Blocker_IdleTimer" xml:space="preserve">
-    <value>Idle cooldown timer before sleep</value>
+    <value>Таймер очікування перед переходом у сон</value>
   </data>
   <data name="GPUController_Coproc_Blocker_Other" xml:space="preserve">
-    <value>Other driver locks ({0})</value>
+    <value>Інші блокування драйвера ({0})</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PerfBoost" xml:space="preserve">
-    <value>Active performance boost lock</value>
+    <value>Активне блокування прискорення продуктивності</value>
   </data>
   <data name="GPUController_Coproc_Blocker_Peripheral" xml:space="preserve">
-    <value>Connected devices or audio subsystems</value>
+    <value>Підключені пристрої або аудіопідсистеми</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PipelineActive" xml:space="preserve">
-    <value>Ongoing GPU rendering or compute</value>
+    <value>Триває рендеринг або обчислення на ГП</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PowerPolicy" xml:space="preserve">
-    <value>Power policy restrictions</value>
+    <value>Обмеження політики живлення</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PowerTransition" xml:space="preserve">
-    <value>Ongoing power state transition</value>
+    <value>Триває перехід між станами живлення</value>
   </data>
   <data name="GPUController_Coproc_Blocker_WakeCooldown" xml:space="preserve">
-    <value>Post-wake cooldown period</value>
+    <value>Період очікування після пробудження</value>
   </data>
   <data name="GPUController_Coproc_Blocker_WakeLock" xml:space="preserve">
-    <value>Driver keeping GPU awake</value>
+    <value>Драйвер утримує ГП в активному стані</value>
   </data>
   <data name="GPUController_Coproc_Blocker_Workload" xml:space="preserve">
-    <value>Pending GPU workloads</value>
+    <value>Очікують виконання задачі на ГП</value>
   </data>
   <data name="GPUController_Coproc_NoSleepSupport" xml:space="preserve">
-    <value>GPU sleep (RTD3 / GC-OFF) is not supported</value>
+    <value>Сон ГП (RTD3 / GC-OFF) не підтримується</value>
   </data>
   <data name="GPUController_Coproc_SleepBlocked" xml:space="preserve">
-    <value>Sleep blocked by</value>
+    <value>Сон заблоковано через</value>
   </data>
   <data name="GPUController_PoweredOff" xml:space="preserve">
     <value>Вимкнений</value>
@@ -430,7 +430,7 @@
     <value>Потужність</value>
   </data>
   <data name="OsdItem_P_Core_Frequency" xml:space="preserve">
-    <value>Частота П-ядра</value>
+    <value>Частота P-ядра</value>
   </data>
   <data name="OsdItem_Temperature" xml:space="preserve">
     <value>Температура</value>
@@ -692,7 +692,7 @@
     <value>Тест</value>
   </data>
   <data name="UpdateChecker_Security_Authenticode" xml:space="preserve">
-    <value>The downloaded update failed Authenticode signature verification ({0})</value>
+    <value>Завантажене оновлення не пройшло перевірку підпису Authenticode ({0})</value>
   </data>
   <data name="UpdateChecker_Security_Invalid" xml:space="preserve">
     <value>Завантажене оновлення не підписано сертифікатом довіреного сервера {0}</value>
