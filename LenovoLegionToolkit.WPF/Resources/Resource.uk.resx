@@ -3198,8 +3198,7 @@
     <value>Не вдалося вимкнути зони Legion</value>
   </data>
   <data name="SettingsPage_DisableLegionZone_Message" xml:space="preserve">
-    <value>Вимкнути Legion Zone та його служби без деінсталяції.
-Перезавантаження рекомендоване після зміни цієї опції.</value>
+    <value>Вимкнути Legion Zone та його служби без деінсталяції.</value>
   </data>
   <data name="SettingsPage_DisableLegionZone_Title" xml:space="preserve">
     <value>Вимкнути зони Legion</value>
@@ -3208,7 +3207,7 @@
     <value>Можливо, Lenovo Hotkeys було вимкнено неправильно</value>
   </data>
   <data name="SettingsPage_DisableLenovoHotkeys_Error_Title" xml:space="preserve">
-    <value>Не вдалося вимкнути гарячі клавіші Lenovo</value>
+    <value>Не вдалося вимкнути Lenovo Hotkeys</value>
   </data>
   <data name="SettingsPage_DisableLenovoHotkeys_Message" xml:space="preserve">
     <value>Вимкнути Lenovo Hotkeys та його службу без видалення; натомість комбінації клавіш Fn оброблятиме ця програма.</value>
@@ -3223,8 +3222,7 @@
     <value>Неможливо вимкнути Lenovo Vantage та/або ImController</value>
   </data>
   <data name="SettingsPage_DisableVantage_Message" xml:space="preserve">
-    <value>Вимкнути Lenovo Vantage та ImController без їхньої деінсталяції.
-Рекомендується перезавантаження після зміни цієї опції.</value>
+    <value>Вимкнути Lenovo Vantage та ImController без їхньої деінсталяції.</value>
   </data>
   <data name="SettingsPage_DisableVantage_Title" xml:space="preserve">
     <value>Вимкнути Lenovo Vantage та ImController</value>
@@ -3263,13 +3261,13 @@
     <value>Виключені процеси</value>
   </data>
   <data name="SettingsPage_ExcludeRefreshRates_Message" xml:space="preserve">
-    <value>Вимкнути перемикання частоти оновлення, щоб зробити комбінацію клавіш Fn+R більш корисною.</value>
+    <value>Вимкнути перемикання частоти оновлення, щоб зробити комбінацію клавіш Fn + R більш корисною.</value>
   </data>
   <data name="SettingsPage_ExcludeRefreshRates_Title" xml:space="preserve">
     <value>Вимикання частоти оновлення</value>
   </data>
   <data name="SettingsPage_HardwareAcceleration_Message" xml:space="preserve">
-    <value>Використовуйте апаратне прискорення для інтерфейсу користувача. Це може підвищити продуктивність та плавність.</value>
+    <value>Використовувати апаратне прискорення для інтерфейсу користувача. Це може підвищити продуктивність та плавність.</value>
   </data>
   <data name="SettingsPage_HardwareAcceleration_Title" xml:space="preserve">
     <value>Апаратне прискорення</value>
@@ -3299,7 +3297,7 @@
     <value>Економія живлення (інтегр. ГП)</value>
   </data>
   <data name="SettingsPage_HWiNFO_Message" xml:space="preserve">
-    <value>Поділитися швидкістю вентилятора, температурою тощо з HWiNFO64. Вам, можливо, доведеться перезапустити HWiNFO64 після зміни цього налаштування.</value>
+    <value>Поділитися з HWiNFO64 швидкістю вентиляторів, температурою тощо.</value>
   </data>
   <data name="SettingsPage_HWiNFO_RestartInfo" xml:space="preserve">
     <value>Можливо, після зміни цього параметру необхідно перезапустити HWiNFO64.</value>
@@ -3326,13 +3324,13 @@
     <value>Запущено Lenovo Hotkeys</value>
   </data>
   <data name="SettingsPage_LockWindowSize_Message" xml:space="preserve">
-    <value>Заблокувати розмір вікна LLT. Щоб запобігти його зміні чимось.</value>
+    <value>Заблокувати розмір вікна щоб запобігти його зміні чимось.</value>
   </data>
   <data name="SettingsPage_LockWindowSize_Title" xml:space="preserve">
     <value>Заблокувати розмір вікна</value>
   </data>
   <data name="SettingsPage_MinimizeOnClose_Message" xml:space="preserve">
-    <value>Завжди згортати у лоток. Закривайте натисканням правою кнопкою миші на образець у лотку.</value>
+    <value>Згортати до системного трею замість закриття.</value>
   </data>
   <data name="SettingsPage_MinimizeOnClose_Title" xml:space="preserve">
     <value>Згортати при закритті</value>
@@ -3413,7 +3411,7 @@
     <value>Налаштування датчика</value>
   </data>
   <data name="SettingsPage_SmartFnLock_Message" xml:space="preserve">
-    <value>Fn Lock буде тимчасово вимкнено при натисканні клавіш Alt, Ctrl або Shift.</value>
+    <value>Тимчасово вимикати Fn Lock, доки утримуються клавіші Alt, Ctrl або Shift.</value>
   </data>
   <data name="SettingsPage_SmartFnLock_Title" xml:space="preserve">
     <value>Розумне Fn Lock</value>
@@ -3437,7 +3435,7 @@
     <value>Температура</value>
   </data>
   <data name="SettingsPage_Theme_Description" xml:space="preserve">
-    <value>Встановить білу тему, темну тему або дотримуйтесь системних налаштувань.</value>
+    <value>Встановіть світлу, темну або системну тему.</value>
   </data>
   <data name="SettingsPage_Theme_Title" xml:space="preserve">
     <value>Тема</value>
@@ -3464,7 +3462,7 @@
     <value>Метод оновлення</value>
   </data>
   <data name="SettingsPage_UseNewSensorDashboard_Message" xml:space="preserve">
-    <value>Використовувати нову панель сенсора, а не стару.</value>
+    <value>Використовувати нову панель датчика, а не стару.</value>
   </data>
   <data name="SettingsPage_UseNewSensorDashboard_Title" xml:space="preserve">
     <value>Нова панель приладів</value>
@@ -3500,10 +3498,10 @@
     <value>Перемикнутися на користувацький режим за допомогою Fn+Q</value>
   </data>
   <data name="ShowAppAutomationStepControl_Message" xml:space="preserve">
-    <value>Показати інструментарій Леновського Легіону</value>
+    <value>Показати Lenovo Legion Toolkit</value>
   </data>
   <data name="ShowAppAutomationStepControl_Title" xml:space="preserve">
-    <value>Показати програму</value>
+    <value>Показати застосунок</value>
   </data>
   <data name="ShowLess" xml:space="preserve">
     <value>Показати менше</value>
@@ -3533,7 +3531,7 @@
     <value>Гучність Динаміка</value>
   </data>
   <data name="SpecialKeyDetailWindow_KeyDiscovery" xml:space="preserve">
-    <value>Визначення ключа</value>
+    <value>Виявлення клавіш</value>
   </data>
   <data name="SpecialKeyDetailWindow_KeyDiscovery_Message" xml:space="preserve">
     <value>Find key that is not defined in LLT.</value>
@@ -3849,7 +3847,7 @@
     <value>Більш детальну інформацію можна знайти на сторінці проєкту на GitHub.</value>
   </data>
   <data name="UnsupportedWindow_MachineType" xml:space="preserve">
-    <value>Тип пристроя</value>
+    <value>Тип пристрою</value>
   </data>
   <data name="UnsupportedWindow_Message" xml:space="preserve">
     <value>Lenovo Legion Toolki не був протестований на вашому пристрої.</value>
@@ -3882,7 +3880,7 @@
     <value>Використано</value>
   </data>
   <data name="Valid" xml:space="preserve">
-    <value>Valid</value>
+    <value>Коректно</value>
   </data>
   <data name="Warning" xml:space="preserve">
     <value>Попередження</value>
