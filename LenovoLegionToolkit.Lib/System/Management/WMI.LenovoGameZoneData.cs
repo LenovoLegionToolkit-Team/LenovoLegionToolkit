@@ -93,10 +93,11 @@ public static partial class WMI
             "SetIGPUModeStatus",
             new() { { "mode", mode } });
 
-        public static Task NotifyDGPUStatusAsync(int status) => CallAsync("root\\WMI",
+        public static Task<bool> NotifyDGPUStatusAsync(int status, Func<Task<bool>>? canInvokeAsync) => CallAsync("root\\WMI",
             $"SELECT * FROM LENOVO_GAMEZONE_DATA",
             "NotifyDGPUStatus",
-            new() { { "Status", status } });
+            new() { { "Status", status } },
+            canInvokeAsync);
 
         public static Task<HardwareId> GetDGPUHWIdAsync() => CallAsync("root\\WMI",
             $"SELECT * FROM LENOVO_GAMEZONE_DATA",

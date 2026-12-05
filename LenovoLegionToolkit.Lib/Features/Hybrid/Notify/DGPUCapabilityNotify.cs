@@ -25,7 +25,8 @@ public class DGPUCapabilityNotify : AbstractDGPUNotify
         }
     }
 
-    protected override Task NotifyDGPUStatusAsync(bool state) => WMI.LenovoOtherMethod.SetFeatureValueAsync(CapabilityID.GPUStatus, state ? 1 : 0);
+    protected override Task<bool> NotifyDGPUStatusAsync(bool state, Func<Task<bool>>? canInvokeAsync) =>
+        WMI.LenovoOtherMethod.SetDGPUStatusFeatureAsync(state, canInvokeAsync);
 
     protected override async Task<HardwareId> GetDGPUHardwareIdAsync()
     {

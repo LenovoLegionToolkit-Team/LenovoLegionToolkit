@@ -11,6 +11,7 @@ using LenovoLegionToolkit.Lib.Extensions;
 using LenovoLegionToolkit.Lib.Station.Core;
 using LibreHardwareMonitor.Hardware;
 using Newtonsoft.Json;
+using NvAPIWrapper.Native.GPU;
 using Octokit;
 using Windows.Devices.Lights;
 
@@ -512,16 +513,22 @@ public readonly struct GPUStatus(
     List<Process> processes,
     string? sleepBlockerReason = null,
     List<Process>? systemProcesses = null,
-    IReadOnlyList<GPUTransientWakeProcess>? transientWakeProcesses = null)
+    IReadOnlyList<GPUTransientWakeProcess>? transientWakeProcesses = null,
+    PerformanceStateId? performanceStateId = null)
 {
     public GPUState State { get; } = state;
     public string? PerformanceState { get; } = performanceState;
+    public PerformanceStateId? PerformanceStateId { get; } = performanceStateId;
     public List<Process> Processes { get; } = processes;
     public List<Process> SystemProcesses { get; } = systemProcesses ?? [];
     public string? SleepBlockerReason { get; } = sleepBlockerReason;
     public IReadOnlyList<GPUTransientWakeProcess> TransientWakeProcesses { get; } = transientWakeProcesses ?? [];
     public int ProcessCount => Processes.Count;
 }
+
+internal sealed record NvidiaPowerSample(string InstanceId, long Tick, float Watts, long HardwareVersion);
+
+public readonly record struct DgpuAvailabilityChanged(long Sequence, bool IsAvailable, bool ShowNotification);
 
 public readonly struct HardwareId(string vendor, string device)
 {

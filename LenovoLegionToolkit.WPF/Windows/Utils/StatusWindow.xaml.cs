@@ -11,6 +11,7 @@ using LenovoLegionToolkit.Lib.Controllers.GodMode;
 using LenovoLegionToolkit.Lib.Controllers.Sensors;
 using LenovoLegionToolkit.Lib.Extensions;
 using LenovoLegionToolkit.Lib.Features;
+using LenovoLegionToolkit.Lib.Features.Hybrid;
 using LenovoLegionToolkit.Lib.Settings;
 using LenovoLegionToolkit.Lib.System;
 using LenovoLegionToolkit.Lib.Utils;
@@ -43,6 +44,7 @@ public partial class StatusWindow
     private readonly ITSModeFeature _itsModeFeature = IoCContainer.Resolve<ITSModeFeature>();
     private readonly GodModeController _godModeController = IoCContainer.Resolve<GodModeController>();
     private readonly GPUController _gpuController = IoCContainer.Resolve<GPUController>();
+    private readonly HybridModeFeature _hybridModeFeature = IoCContainer.Resolve<HybridModeFeature>();
     private readonly BatteryFeature _batteryFeature = IoCContainer.Resolve<BatteryFeature>();
     private readonly UpdateChecker _updateChecker = IoCContainer.Resolve<UpdateChecker>();
     private readonly UpdateSettings _updateSettings = IoCContainer.Resolve<UpdateSettings>();
@@ -146,7 +148,7 @@ public partial class StatusWindow
         if (Log.Instance.IsTraceEnabled) _title.Text += " [LOGGING ENABLED]";
     }
 
-    private void UpdateUiLayout(GPUStatus? gpuStatus)
+    private void UpdateUiLayout(GPUStatus? gpuStatus, bool gpuPollingPaused)
     {
         if (!_machineInfo.HasValue) return;
 
@@ -161,10 +163,10 @@ public partial class StatusWindow
 
         _systemFansControl.Visibility = useSensors && _hasSystemFans && !IsSpecialModel ? Visibility.Visible : Visibility.Collapsed;
 
-        if (gpuStatus.HasValue)
+        if (gpuStatus.HasValue && gpuStatus.Value.State != GPUState.NvidiaGpuNotFound)
         {
             _gpuGrid.Visibility = Visibility.Visible;
-            var isGpuOn = gpuStatus.Value.State != GPUState.PoweredOff;
+            var isGpuOn = gpuStatus.Value.State != GPUState.PoweredOff && !gpuPollingPaused;
             var gpuDetailsVis = isGpuOn ? Visibility.Visible : Visibility.Collapsed;
             var gpuSensorVis = (useSensors && isGpuOn) ? Visibility.Visible : Visibility.Collapsed;
 
@@ -338,14 +340,15 @@ public partial class StatusWindow
 
     private void ApplyDataToUI(StatusWindowData data)
     {
-        UpdateUiLayout(data.GPUStatus);
+        var gpuPollingPaused = _hybridModeFeature.ShouldKeepDGPUAsleep();
+        UpdateUiLayout(data.GPUStatus, gpuPollingPaused);
         RefreshPowerMode(data.PowerModeState, data.ITSMode, data.GodModePresetName);
 
         var useSensors = _settings.Store.EnableHardwareSensors;
 
         if (useSensors)
         {
-            ApplySensorsData(data);
+            ApplySensorsData(data, gpuPollingPaused);
         }
 
         if (data.GPUStatus.HasValue)
@@ -357,7 +360,7 @@ public partial class StatusWindow
         RefreshUpdate(data.HasUpdate);
     }
 
-    private void ApplySensorsData(StatusWindowData data)
+    private void ApplySensorsData(StatusWindowData data, bool gpuPollingPaused)
     {
 
         _cpuFreqAndTempDesc.Content = Resource.StatusWindow_Frequency_And_Temperature;
@@ -377,7 +380,7 @@ public partial class StatusWindow
         UpdateSystemFans(data.SensorsData?.SystemFans ?? Array.Empty<FanData>());
         _systemFansControl.Visibility = _settings.Store.EnableHardwareSensors && _hasSystemFans && !IsSpecialModel ? Visibility.Visible : Visibility.Collapsed;
 
-        if (data.GPUStatus.HasValue && data.GPUStatus.Value.State != GPUState.PoweredOff)
+        if (!gpuPollingPaused && data.GPUStatus is { State: not (GPUState.PoweredOff or GPUState.NvidiaGpuNotFound) })
         {
             _gpuFreqAndTempDesc.Content = Resource.StatusWindow_Frequency_And_Temperature;
             UpdateFreqAndTemp(_gpuFreqAndTempLabel, data.GpuClock, data.GpuTemp);

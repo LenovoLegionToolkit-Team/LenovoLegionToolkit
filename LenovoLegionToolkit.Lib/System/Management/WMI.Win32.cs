@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Management;
+using System.Threading;
 using System.Threading.Tasks;
 
 // ReSharper disable InconsistentNaming
@@ -14,6 +15,40 @@ public static partial class WMI
 {
     public static class Win32
     {
+        private static int _gpuEngineQueryInProgress;
+
+        public static Task<bool> AreGpuEnginesIdleAsync(string[] adapterEngineKeys, CancellationToken token) => Task.Run(() =>
+        {
+            if (Interlocked.CompareExchange(ref _gpuEngineQueryInProgress, 1, 0) != 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                using var searcher = new ManagementObjectSearcher("root\\CIMV2",
+                    "SELECT Name FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine WHERE UtilizationPercentage > 0");
+                using var engines = searcher.Get();
+                foreach (ManagementBaseObject engine in engines)
+                {
+                    using (engine)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (engine["Name"] is string name && adapterEngineKeys.Any(key => name.Contains(key, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            return false;
+                        }
+                    }
+                }
+
+                return true;
+            }
+            finally
+            {
+                Volatile.Write(ref _gpuEngineQueryInProgress, 0);
+            }
+        }, token);
+
         public static class ProcessStartTrace
         {
             public static IDisposable Listen(Action<int, int, string> handler) => WMI.Listen("root\\CIMV2",

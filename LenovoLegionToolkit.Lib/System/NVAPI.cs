@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Management;
 using LenovoLegionToolkit.Lib.Utils;
 using NvAPIWrapper;
 using NvAPIWrapper.Display;
@@ -42,10 +41,10 @@ internal static class NVAPI
                 return;
             case null:
             {
-                var hasActive = HasActiveNvidiaGpu();
-                if (hasActive == false)
+                var hasStarted = Devices.HasStartedNvidiaDisplayDevice();
+                if (hasStarted is not true)
                 {
-                    _hasNvidiaCache = false;
+                    _hasNvidiaCache = hasStarted;
                     return;
                 }
 
@@ -87,58 +86,6 @@ internal static class NVAPI
 
     public static void Unload() => NVIDIA.Unload();
 
-    public static bool? HasActiveNvidiaGpu()
-    {
-        try
-        {
-            using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_VideoController");
-            using var collection = searcher.Get();
-
-            bool foundButNotActive = false;
-
-            foreach (var item in collection)
-            {
-                var pnpId = item["PNPDeviceID"]?.ToString()?.ToUpper();
-                if (string.IsNullOrEmpty(pnpId) || !pnpId.Contains("VEN_10DE"))
-                {
-                    continue;
-                }
-
-                var errorCodeObj = item["ConfigManagerErrorCode"];
-                if (errorCodeObj != null)
-                {
-                    uint errorCode = Convert.ToUInt32(errorCodeObj);
-                    if (errorCode != 0)
-                    {
-                        Log.Instance.Trace($"NVIDIA GPU found but not active. ErrorCode: {errorCode}");
-                        foundButNotActive = true;
-                        continue;
-                    }
-                }
-
-                var status = item["Status"]?.ToString();
-                if (status != "OK")
-                {
-                    Log.Instance.Trace($"NVIDIA GPU found but Status is: {status}");
-                    foundButNotActive = true;
-                    continue;
-                }
-
-                return true;
-            }
-
-            if (foundButNotActive)
-                return null;
-        }
-        catch (Exception ex)
-        {
-            Log.Instance.Trace($"Error checking for active NVIDIA GPU via WMI", ex);
-            return null;
-        }
-
-        return false;
-    }
-
     public static PhysicalGPU? GetGPU()
     {
         try
@@ -149,20 +96,12 @@ internal static class NVAPI
                     return null;
                 case null:
                 {
-                    var hasActive = HasActiveNvidiaGpu();
-                    if (hasActive == false)
-                    {
-                        _hasNvidiaCache = false;
+                    var hasStarted = Devices.HasStartedNvidiaDisplayDevice();
+                    _hasNvidiaCache = hasStarted;
+                    if (hasStarted is not true)
                         return null;
-                    }
 
-                    if (hasActive == true)
-                    {
-                        _hasNvidiaCache = true;
-                        break;
-                    }
-                    
-                    return null;
+                    break;
                 }
             }
 
@@ -413,6 +352,32 @@ internal static class NVAPI
         {
             return null;
         }
+    }
+
+    public static bool IsIdlePerformanceState(PerformanceStateId? stateId) =>
+        stateId is >= PerformanceStateId.P8_HDVideoPlayback and <= PerformanceStateId.P15;
+
+    private const uint ActiveSleepBlockerMask =
+        (uint)CoprocBlockerReason.ActiveWorkloadOrRemoveLock |
+        (uint)CoprocBlockerReason.ActiveObjectListHold |
+        (uint)CoprocBlockerReason.AdapterEngineActivity;
+
+    public static bool HasActiveSleepBlocker(ICoprocInfo? coproc)
+    {
+        if (coproc is null)
+        {
+            return false;
+        }
+
+        if (coproc.PowerState is CoprocPowerState.Gc6 or CoprocPowerState.GcOff)
+        {
+            return false;
+        }
+
+        var reasons = coproc.NotEnterGCOFFReason != 0
+            ? coproc.NotEnterGCOFFReason
+            : coproc.NotEnterGC6Reason;
+        return (reasons & ActiveSleepBlockerMask) != 0;
     }
 
     public static ICoprocInfo? GetCoprocInfo(PhysicalGPU gpu)
