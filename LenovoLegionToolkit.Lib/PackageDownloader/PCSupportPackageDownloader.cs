@@ -1,10 +1,11 @@
-﻿using System;
+﻿using LenovoLegionToolkit.Lib.Extensions;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using LenovoLegionToolkit.Lib.Extensions;
 
 namespace LenovoLegionToolkit.Lib.PackageDownloader;
 
@@ -24,8 +25,12 @@ public class PCSupportPackageDownloader(HttpClientFactory httpClientFactory)
             _ => throw new InvalidOperationException(nameof(os)),
         };
 
-        using var httpClient = HttpClientFactory.Create();
+        using var httpClient = HttpClientFactory.Create(DecompressionMethods.All);
         httpClient.DefaultRequestHeaders.Referrer = new Uri("https://pcsupport.lenovo.com/");
+        httpClient.DefaultRequestHeaders.Add("Accept", "application/json, text/plain, */*");
+        httpClient.DefaultRequestHeaders.Add("Accept-Encoding", "gzip, deflate, br, zstd");
+        httpClient.DefaultRequestHeaders.Add("Connection", "keep-alive");
+        httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0");
 
         progress?.Report(0);
 
