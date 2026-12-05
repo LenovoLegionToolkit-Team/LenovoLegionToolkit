@@ -28,7 +28,7 @@ public class PCSupportPackageDownloader(HttpClientFactory httpClientFactory)
         using var httpClient = HttpClientFactory.Create(DecompressionMethods.All);
         httpClient.DefaultRequestHeaders.Referrer = new Uri("https://pcsupport.lenovo.com/");
         httpClient.DefaultRequestHeaders.Add("Accept", "application/json, text/plain, */*");
-        httpClient.DefaultRequestHeaders.Add("Accept-Encoding", "gzip, deflate, br, zstd");
+        httpClient.DefaultRequestHeaders.Add("Accept-Encoding", "gzip, deflate, br");
         httpClient.DefaultRequestHeaders.Add("Connection", "keep-alive");
         httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0");
 
