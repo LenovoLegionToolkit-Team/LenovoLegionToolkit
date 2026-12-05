@@ -55,7 +55,7 @@ public static partial class WMI
         }
     }
 
-    private static async Task CallAsync(string scope, FormattableString query, string methodName, Dictionary<string, object> methodParams)
+    private static async Task<bool> CallAsync(string scope, FormattableString query, string methodName, Dictionary<string, object> methodParams, Func<Task<bool>>? canInvokeAsync = null)
     {
         try
         {
@@ -69,7 +69,13 @@ public static partial class WMI
             foreach (var pair in methodParams)
                 methodParamsObject[pair.Key] = pair.Value;
 
+            if (canInvokeAsync is not null && !await canInvokeAsync().ConfigureAwait(false))
+            {
+                return false;
+            }
+
             mo.InvokeMethod(methodName, methodParamsObject, new InvokeMethodOptions());
+            return true;
         }
         catch (ManagementException ex)
         {

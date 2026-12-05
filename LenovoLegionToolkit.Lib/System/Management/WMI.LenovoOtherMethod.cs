@@ -45,10 +45,11 @@ public static partial class WMI
             },
             pdc => Convert.ToInt32(pdc["ret"].Value));
 
-        public static Task SetDGPUDeviceStatusAsync(bool status) => CallAsync("root\\WMI",
+        public static Task<bool> SetDGPUDeviceStatusAsync(bool status, Func<Task<bool>>? canInvokeAsync) => CallAsync("root\\WMI",
             $"SELECT * FROM LENOVO_OTHER_METHOD",
             "Set_DGPU_Device_Status",
-            new() { { "Status", status ? 1 : 0 } });
+            new() { { "Status", status ? 1 : 0 } },
+            canInvokeAsync);
 
         public static Task<HardwareId> GetDGPUDeviceDIDVIDAsync() => CallAsync("root\\WMI",
             $"SELECT * FROM LENOVO_OTHER_METHOD",
@@ -68,14 +69,20 @@ public static partial class WMI
             new() { { "IDs", (int)id } },
             pdc => Convert.ToInt32(pdc["Value"].Value));
 
-        public static Task SetFeatureValueAsync(CapabilityID id, int value) => CallAsync("root\\WMI",
+        public static Task SetFeatureValueAsync(CapabilityID id, int value) => SetFeatureValueAsync(id, value, canInvokeAsync: null);
+
+        internal static Task<bool> SetDGPUStatusFeatureAsync(bool available, Func<Task<bool>>? canInvokeAsync) =>
+            SetFeatureValueAsync(CapabilityID.GPUStatus, available ? 1 : 0, canInvokeAsync);
+
+        private static Task<bool> SetFeatureValueAsync(CapabilityID id, int value, Func<Task<bool>>? canInvokeAsync) => CallAsync("root\\WMI",
             $"SELECT * FROM LENOVO_OTHER_METHOD",
             "SetFeatureValue",
             new()
             {
                 { "IDs", (int)id },
                 { "value", value }
-            });
+            },
+            canInvokeAsync);
 
         public static Task<int> GetFeatureValueAsync(uint idRaw) => CallAsync("root\\WMI",
             $"SELECT * FROM LENOVO_OTHER_METHOD",

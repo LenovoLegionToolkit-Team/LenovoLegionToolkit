@@ -96,6 +96,10 @@ CM_DEVCAP
 
 DISPLAYCONFIG_VIDEO_OUTPUT_TECHNOLOGY
 DISPLAYCONFIG_TARGET_DEVICE_NAME
+GetDisplayConfigBufferSizes
+QueryDisplayConfig
+DisplayConfigGetDeviceInfo
+DISPLAYCONFIG_ADAPTER_NAME
 
 LOCALE_SSHORTDATE
 
@@ -155,6 +159,7 @@ HidP_GetCaps
 CM_Get_DevNode_Status
 CM_Locate_DevNode
 CM_Get_DevNode_Property
+Windows.Win32.System.Power.CM_POWER_DATA
 CM_Get_Parent
 CM_Get_Child
 CM_Get_Sibling

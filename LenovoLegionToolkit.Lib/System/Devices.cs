@@ -13,6 +13,7 @@ using Windows.Win32.Devices.HumanInterfaceDevice;
 using Windows.Win32.Devices.Properties;
 using Windows.Win32.Foundation;
 using Windows.Win32.Storage.FileSystem;
+using Windows.Win32.System.Power;
 
 
 namespace LenovoLegionToolkit.Lib.System;
@@ -547,10 +548,37 @@ public static class Devices
     public readonly record struct NvidiaGpuPowerSnapshot(
         NvidiaGpuKernelPowerState GpuState,
         bool HasActiveSiblingDevice,
-        string? ActiveSiblingNames);
+        string? ActiveSiblingNames,
+        bool IsD3 = false,
+        uint? ProblemCode = null);
 
     public static NvidiaGpuKernelPowerState GetNvidiaGpuKernelPowerState(string? cachedInstanceId, out string? resolvedInstanceId)
         => GetNvidiaGpuPowerSnapshot(cachedInstanceId, out resolvedInstanceId, inspectSiblings: false).GpuState;
+
+    internal static bool IsDisplayDeviceAbsent(HardwareId hardwareId)
+    {
+        var prefix = $@"PCI\VEN_{hardwareId.Vendor}&DEV_{hardwareId.Device}&";
+        TryLocatePresentDisplayDevNode(null, prefix, out _, out _, out var absenceConfirmed, out _);
+        return absenceConfirmed;
+    }
+
+    internal static bool? HasStartedNvidiaDisplayDevice()
+    {
+        try
+        {
+            if (TryLocatePresentDisplayDevNode(null, @"PCI\VEN_10DE&", out _, out _, out var absenceConfirmed, out _, requireStarted: true))
+            {
+                return true;
+            }
+
+            return absenceConfirmed ? false : null;
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"Failed to query NVIDIA display device status.", ex);
+            return null;
+        }
+    }
 
     public static NvidiaGpuPowerSnapshot GetNvidiaGpuPowerSnapshot(string? cachedInstanceId, out string? resolvedInstanceId, bool inspectSiblings = true)
     {
@@ -558,23 +586,23 @@ public static class Devices
 
         try
         {
-            if (TryLocatePresentNvidiaDevNode(cachedInstanceId, out var devInst, out var instanceId))
+            if (TryLocatePresentDisplayDevNode(cachedInstanceId, @"PCI\VEN_10DE&", out var devInst, out var instanceId, out var absenceConfirmed, out var problemCode))
             {
                 resolvedInstanceId = instanceId;
-                var gpuState = ReadDevNodePowerState(devInst);
+                var gpuState = ReadDevNodePowerState(devInst, out var isD3);
                 if (!inspectSiblings || gpuState == NvidiaGpuKernelPowerState.NotPresent)
                 {
-                    return new NvidiaGpuPowerSnapshot(gpuState, false, null);
+                    return new NvidiaGpuPowerSnapshot(gpuState, false, null, isD3);
                 }
 
                 var activeSiblings = CollectActiveSiblingDevices(devInst);
                 return activeSiblings.Count > 0
-                    ? new NvidiaGpuPowerSnapshot(gpuState, true, string.Join(", ", activeSiblings))
-                    : new NvidiaGpuPowerSnapshot(gpuState, false, null);
+                    ? new NvidiaGpuPowerSnapshot(gpuState, true, string.Join(", ", activeSiblings), isD3)
+                    : new NvidiaGpuPowerSnapshot(gpuState, false, null, isD3);
             }
 
             resolvedInstanceId = null;
-            return new NvidiaGpuPowerSnapshot(NvidiaGpuKernelPowerState.NotPresent, false, null);
+            return new NvidiaGpuPowerSnapshot(absenceConfirmed ? NvidiaGpuKernelPowerState.NotPresent : NvidiaGpuKernelPowerState.Unknown, false, null, ProblemCode: problemCode);
         }
         catch (Exception ex)
         {
@@ -583,9 +611,12 @@ public static class Devices
         }
     }
 
-    private static unsafe bool TryLocatePresentNvidiaDevNode(string? cachedInstanceId, out uint devInst, out string? instanceId)
+    private static unsafe bool TryLocatePresentDisplayDevNode(string? cachedInstanceId, string instanceIdPrefix, out uint devInst, out string? instanceId,
+        out bool absenceConfirmed, out uint? problemCode, bool requireStarted = false)
     {
-        if (!string.IsNullOrWhiteSpace(cachedInstanceId))
+        absenceConfirmed = false;
+        problemCode = null;
+        if (cachedInstanceId?.StartsWith(instanceIdPrefix, StringComparison.OrdinalIgnoreCase) == true)
         {
             CONFIGRET locateRes;
             fixed (char* idPtr = cachedInstanceId)
@@ -595,7 +626,7 @@ public static class Devices
 
             if (locateRes == CONFIGRET.CR_SUCCESS
                 && PInvoke.CM_Get_DevNode_Status(out var cachedStatus, out _, devInst, 0) == CONFIGRET.CR_SUCCESS
-                && !cachedStatus.HasFlag(CM_DEVNODE_STATUS_FLAGS.DN_HAS_PROBLEM))
+                && IsUsableNvidiaDevNode(cachedStatus, requireStarted))
             {
                 instanceId = cachedInstanceId;
                 return true;
@@ -614,28 +645,40 @@ public static class Devices
             return false;
         }
 
+        absenceConfirmed = true;
         uint index = 0;
         while (true)
         {
             var deviceInfoData = new SP_DEVINFO_DATA { cbSize = (uint)Marshal.SizeOf<SP_DEVINFO_DATA>() };
             if (!PInvoke.SetupDiEnumDeviceInfo(deviceInfoSet, index++, ref deviceInfoData))
             {
+                absenceConfirmed &= Marshal.GetLastWin32Error() == PInvokeExtensions.ERROR_NO_MORE_ITEMS;
                 break;
             }
 
             var candidateId = GetStringProperty(deviceInfoSet, deviceInfoData, PInvoke.DEVPKEY_Device_InstanceId);
-            if (!candidateId.StartsWith(@"PCI\VEN_10DE", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrEmpty(candidateId))
+            {
+                absenceConfirmed = false;
+                continue;
+            }
+
+            if (!candidateId.StartsWith(instanceIdPrefix, StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }
 
-            if (PInvoke.CM_Get_DevNode_Status(out var status, out _, deviceInfoData.DevInst, 0) != CONFIGRET.CR_SUCCESS)
-            {
+            absenceConfirmed = false;
+            if (PInvoke.CM_Get_DevNode_Status(out var status, out var problem, deviceInfoData.DevInst, 0) != CONFIGRET.CR_SUCCESS)
                 continue;
-            }
 
-            if (status.HasFlag(CM_DEVNODE_STATUS_FLAGS.DN_HAS_PROBLEM))
+            if (!IsUsableNvidiaDevNode(status, requireStarted))
             {
+                if (status.HasFlag(CM_DEVNODE_STATUS_FLAGS.DN_HAS_PROBLEM))
+                {
+                    problemCode ??= (uint)problem;
+                }
+
                 continue;
             }
 
@@ -649,33 +692,28 @@ public static class Devices
         return false;
     }
 
-    private static NvidiaGpuKernelPowerState ReadDevNodePowerState(uint devInst)
+    private static bool IsUsableNvidiaDevNode(CM_DEVNODE_STATUS_FLAGS status, bool requireStarted) =>
+        !status.HasFlag(CM_DEVNODE_STATUS_FLAGS.DN_HAS_PROBLEM)
+        && (!requireStarted || status.HasFlag(CM_DEVNODE_STATUS_FLAGS.DN_STARTED));
+
+    private static unsafe NvidiaGpuKernelPowerState ReadDevNodePowerState(uint devInst, out bool isD3)
     {
-        uint size = 0;
-        var res = PInvoke.CM_Get_DevNode_Property(devInst, PInvoke.DEVPKEY_Device_PowerData, out var propType, [], ref size, 0);
-        if (res != CONFIGRET.CR_BUFFER_SMALL && res != CONFIGRET.CR_SUCCESS)
+        isD3 = false;
+        CM_POWER_DATA powerData = default;
+        var size = (uint)sizeof(CM_POWER_DATA);
+        var buffer = new Span<byte>(&powerData, sizeof(CM_POWER_DATA));
+        var res = PInvoke.CM_Get_DevNode_Property(devInst, PInvoke.DEVPKEY_Device_PowerData, out var propType, buffer, ref size, 0);
+        if (res != CONFIGRET.CR_SUCCESS || propType != DEVPROPTYPE.DEVPROP_TYPE_BINARY || size != sizeof(CM_POWER_DATA))
         {
             return NvidiaGpuKernelPowerState.Unknown;
         }
 
-        if (propType != DEVPROPTYPE.DEVPROP_TYPE_BINARY || size < 8)
-        {
-            return NvidiaGpuKernelPowerState.Unknown;
-        }
-
-        Span<byte> buffer = size <= 128 ? stackalloc byte[(int)size] : new byte[size];
-        res = PInvoke.CM_Get_DevNode_Property(devInst, PInvoke.DEVPKEY_Device_PowerData, out _, buffer, ref size, 0);
-
-        if (res != CONFIGRET.CR_SUCCESS || size < 8)
-        {
-            return NvidiaGpuKernelPowerState.Unknown;
-        }
-
-        var powerState = BitConverter.ToInt32(buffer.Slice(4, 4));
+        var powerState = powerData.PD_MostRecentPowerState;
+        isD3 = powerState == DEVICE_POWER_STATE.PowerDeviceD3;
         return powerState switch
         {
-            1 => NvidiaGpuKernelPowerState.Active,
-            >= 2 and <= 4 => NvidiaGpuKernelPowerState.LowPower,
+            DEVICE_POWER_STATE.PowerDeviceD0 => NvidiaGpuKernelPowerState.Active,
+            DEVICE_POWER_STATE.PowerDeviceD1 or DEVICE_POWER_STATE.PowerDeviceD2 or DEVICE_POWER_STATE.PowerDeviceD3 => NvidiaGpuKernelPowerState.LowPower,
             _ => NvidiaGpuKernelPowerState.Unknown
         };
     }
@@ -725,7 +763,7 @@ public static class Devices
             return false;
         }
 
-        if (ReadDevNodePowerState(devInst) == NvidiaGpuKernelPowerState.Active)
+        if (ReadDevNodePowerState(devInst, out _) == NvidiaGpuKernelPowerState.Active)
         {
             return true;
         }
@@ -737,7 +775,7 @@ public static class Devices
             {
                 if (PInvoke.CM_Get_DevNode_Status(out var childStatus, out _, current, 0) == CONFIGRET.CR_SUCCESS
                     && !childStatus.HasFlag(CM_DEVNODE_STATUS_FLAGS.DN_HAS_PROBLEM)
-                    && ReadDevNodePowerState(current) == NvidiaGpuKernelPowerState.Active)
+                    && ReadDevNodePowerState(current, out _) == NvidiaGpuKernelPowerState.Active)
                 {
                     return true;
                 }

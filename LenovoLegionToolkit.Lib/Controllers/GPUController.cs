@@ -1,30 +1,33 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using LenovoLegionToolkit.Lib.Controllers.Sensors;
 using LenovoLegionToolkit.Lib.Extensions;
 using LenovoLegionToolkit.Lib.Features.Hybrid;
-using LenovoLegionToolkit.Lib.Features.Hybrid.Notify;
 using LenovoLegionToolkit.Lib.Settings;
 using LenovoLegionToolkit.Lib.System;
 using LenovoLegionToolkit.Lib.System.Management;
 using LenovoLegionToolkit.Lib.Utils;
 using NeoSmart.AsyncLock;
+using NvAPIWrapper.GPU;
 using NvAPIWrapper.Native.Exceptions;
 using NvAPIWrapper.Native.General;
 using NvAPIWrapper.Native.GPU;
 using NvAPIWrapper.Native.Interfaces.GPU;
+using Windows.Win32.Foundation;
 using Resource = LenovoLegionToolkit.Lib.Resources.Resource;
 
 namespace LenovoLegionToolkit.Lib.Controllers;
 
 public class GPUController
 {
-    private static readonly TimeSpan AutoEjectNotifyCooldown = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan AutoEjectTransitionDebounce = TimeSpan.FromSeconds(2);
+    private const float IdleEjectPowerLimitWatts = 10;
+    private static readonly TimeSpan EjectPowerSampleMaxAge = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan AutoWakeScanCooldown = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan TransientWakeRetention = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan DefaultWakeScanDuration = TimeSpan.FromSeconds(8);
@@ -50,19 +53,20 @@ public class GPUController
     private string? _kernelGpuInstanceId;
     private string? _performanceState;
     private string? _sleepBlockerReason;
-    private DateTime _lastAutoEjectNotifyUtc = DateTime.MinValue;
     private DateTime _lastAutoWakeScanUtc = DateTime.MinValue;
     private NvidiaGpuKernelPowerState _lastKernelPowerState = NvidiaGpuKernelPowerState.NotPresent;
     private int _consecutiveInactiveCount;
-    private int _isAutoNotifyInFlight;
     private int _isWakeScanRunning;
-    private bool _wasReadyForAutoEject;
     private bool _wasProtectedLastRefresh;
+    private NvidiaPowerSample? _lastIdlePowerSample;
 
-    public PerformanceStateId? CurrentPerformanceState { get; private set; }
+    private PerformanceStateId? _currentPerformanceState;
+
+    private int _restartInProgress;
 
     public event EventHandler<GPUStatus>? Refreshed;
-    public bool IsStarted => _refreshCancellationTokenSource is not null;
+    internal bool IsRestarting => Volatile.Read(ref _restartInProgress) != 0;
+    public bool IsStarted => Volatile.Read(ref _refreshCancellationTokenSource) is not null;
 
     public bool IsSupported()
     {
@@ -94,16 +98,16 @@ public class GPUController
         try
         {
             await DoRefreshAsync(CancellationToken.None).ConfigureAwait(false);
+
+            using (await _stateLock.LockAsync().ConfigureAwait(false))
+            {
+                PruneExpiredTransientWakeProcessesLocked();
+                return CreateStatusLocked();
+            }
         }
         finally
         {
             _refreshGate.Release();
-        }
-
-        using (await _stateLock.LockAsync().ConfigureAwait(false))
-        {
-            PruneExpiredTransientWakeProcessesLocked();
-            return new GPUStatus(_state, _performanceState, _processes, _sleepBlockerReason, _systemProcesses, [.. _transientWakeProcesses]);
         }
     }
 
@@ -118,26 +122,31 @@ public class GPUController
 
         var startupDelay = delay >= 0 ? delay : IoCContainer.Resolve<ApplicationSettings>().Store.GPUMonitoringStartupDelay;
 
-        _refreshCancellationTokenSource = new CancellationTokenSource();
-        var token = _refreshCancellationTokenSource.Token;
-        _ = RefreshLoopAsync(startupDelay, token);
+        var source = new CancellationTokenSource();
+        var token = source.Token;
+        if (Interlocked.CompareExchange(ref _refreshCancellationTokenSource, source, null) is not null)
+        {
+            source.Dispose();
+            return Task.CompletedTask;
+        }
+
+        _ = Task.Run(() => RefreshLoopAsync(startupDelay, source, token));
 
         return Task.CompletedTask;
     }
 
     public async Task StopAsync(bool waitForFinish = false)
     {
-        if (_refreshCancellationTokenSource is null)
+        using var source = Interlocked.Exchange(ref _refreshCancellationTokenSource, null);
+        if (source is null)
         {
             return;
         }
 
-        await _refreshCancellationTokenSource.CancelAsync().ConfigureAwait(false);
+        await source.CancelAsync().ConfigureAwait(false);
 
         await _refreshGate.WaitAsync().ConfigureAwait(false);
         _refreshGate.Release();
-
-        _refreshCancellationTokenSource = null;
     }
 
     public async Task RestartGPUAsync()
@@ -146,7 +155,7 @@ public class GPUController
 
         using (await _stateLock.LockAsync().ConfigureAwait(false))
         {
-            if (_state is not GPUState.Active and not GPUState.Inactive)
+            if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep() || _state is not GPUState.Active and not GPUState.Inactive)
             {
                 return;
             }
@@ -154,14 +163,18 @@ public class GPUController
             gpuInstanceId = _gpuInstanceId;
         }
 
-        if (string.IsNullOrEmpty(gpuInstanceId))
-        {
+        if (string.IsNullOrEmpty(gpuInstanceId) || Interlocked.CompareExchange(ref _restartInProgress, 1, 0) != 0)
             return;
+
+        try
+        {
+            Log.Instance.Trace($"Restarting GPU... [gpuInstanceId={gpuInstanceId}]");
+            await CMD.RunAsync("pnputil", $"/restart-device \"{gpuInstanceId}\"").ConfigureAwait(false);
         }
-
-        Log.Instance.Trace($"Restarting GPU... [gpuInstanceId={gpuInstanceId}]");
-
-        await CMD.RunAsync("pnputil", $"/restart-device \"{gpuInstanceId}\"").ConfigureAwait(false);
+        finally
+        {
+            Volatile.Write(ref _restartInProgress, 0);
+        }
     }
 
     public async Task KillGPUProcessesAsync()
@@ -171,7 +184,7 @@ public class GPUController
 
         using (await _stateLock.LockAsync().ConfigureAwait(false))
         {
-            if (_state is not GPUState.Active)
+            if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep() || _state is not GPUState.Active)
             {
                 return;
             }
@@ -187,21 +200,31 @@ public class GPUController
 
         Log.Instance.Trace($"Killing GPU processes... [gpuInstanceId={gpuInstanceId}]");
 
+        using var currentProcess = Process.GetCurrentProcess();
+        var currentSessionId = currentProcess.SessionId;
         foreach (var process in processes)
         {
             try
             {
-                process.Kill(true);
+                if (currentSessionId == 0 || process.Id == currentProcess.Id || process.SessionId != currentSessionId || process.HasExited)
+                    continue;
+
+                process.Kill();
                 await process.WaitForExitAsync().ConfigureAwait(false);
             }
+            catch (Win32Exception ex) when (ex.NativeErrorCode == (int)WIN32_ERROR.ERROR_ACCESS_DENIED)
+            {
+                Log.Instance.Trace($"Access denied when stopping a process. [pid={process.Id}]");
+            }
+            catch (InvalidOperationException) { /* Ignored */ }
             catch (Exception ex)
             {
-                Log.Instance.Trace($"Couldn't kill process. [pid={process.Id}, name={process.ProcessName}]", ex);
+                Log.Instance.Trace($"Couldn't kill process. [pid={process.Id}]", ex);
             }
         }
     }
 
-    private async Task RefreshLoopAsync(int delay, CancellationToken token)
+    private async Task RefreshLoopAsync(int delay, CancellationTokenSource source, CancellationToken token)
     {
         try
         {
@@ -211,6 +234,7 @@ public class GPUController
             {
                 token.ThrowIfCancellationRequested();
 
+                GPUStatus? status = null;
                 await _refreshGate.WaitAsync(token).ConfigureAwait(false);
                 try
                 {
@@ -219,25 +243,37 @@ public class GPUController
                     using (await _stateLock.LockAsync(token).ConfigureAwait(false))
                     {
                         PruneExpiredTransientWakeProcessesLocked();
-                        Refreshed?.Invoke(this, new GPUStatus(_state, _performanceState, _processes, _sleepBlockerReason, _systemProcesses, [.. _transientWakeProcesses]));
+                        status = CreateStatusLocked();
                     }
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested)
+                {
+                    Log.Instance.Trace($"GPU refresh failed. Retrying on the next interval.", ex);
                 }
                 finally
                 {
                     _refreshGate.Release();
                 }
 
-                if (Interval > 0)
+                if (status is { } refreshedStatus && !token.IsCancellationRequested)
+                    Refreshed?.Invoke(this, refreshedStatus);
+
+                var interval = Interval;
+                if (interval > 0 || status is null)
                 {
-                    await Task.Delay(Interval, token).ConfigureAwait(false);
+                    await Task.Delay(interval > 0 ? interval : 1000, token).ConfigureAwait(false);
                 }
             }
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            Log.Instance.Trace($"Exception occurred", ex);
-            throw;
+            Log.Instance.Trace($"GPU refresh loop stopped.", ex);
+        }
+        finally
+        {
+            if (Interlocked.CompareExchange(ref _refreshCancellationTokenSource, null, source) == source)
+                source.Dispose();
         }
     }
 
@@ -246,27 +282,55 @@ public class GPUController
         var hybridModeFeature = IoCContainer.Resolve<HybridModeFeature>();
         if (hybridModeFeature.ShouldKeepDGPUAsleep())
         {
-            _wasProtectedLastRefresh = true;
+            _lastIdlePowerSample = null;
             var preSnapshot = Devices.GetNvidiaGpuPowerSnapshot(_kernelGpuInstanceId, out var preResolvedId, inspectSiblings: false);
             if (preResolvedId is not null)
             {
                 _kernelGpuInstanceId = preResolvedId;
             }
 
-            if (_lastKernelPowerState == NvidiaGpuKernelPowerState.LowPower && preSnapshot.GpuState == NvidiaGpuKernelPowerState.Active)
+            if (preSnapshot.GpuState is NvidiaGpuKernelPowerState.LowPower or NvidiaGpuKernelPowerState.NotPresent)
             {
-                RecordAndCheckUnattributedWake(true);
+                _wasProtectedLastRefresh = true;
+                _lastKernelPowerState = preSnapshot.GpuState;
+                using (await _stateLock.LockAsync(token).ConfigureAwait(false))
+                {
+                    if (preSnapshot.GpuState == NvidiaGpuKernelPowerState.NotPresent)
+                    {
+                        SetGpuStateWithoutProcesses(GPUState.NvidiaGpuNotFound);
+                    }
+                    else
+                    {
+                        SetPoweredOffState();
+                    }
+                }
+
+                return;
             }
 
-            _lastKernelPowerState = preSnapshot.GpuState;
-
-            using (await _stateLock.LockAsync(token).ConfigureAwait(false))
+            if (preSnapshot.GpuState == NvidiaGpuKernelPowerState.Active
+                && (_lastKernelPowerState == NvidiaGpuKernelPowerState.LowPower || Displays.HasActiveNvidiaDisplay() == true))
             {
-                SetPoweredOffState();
+                hybridModeFeature.CancelEnsureDgpuEjected();
             }
-            Log.Instance.Trace($"dGPU eject is being ensured — skipping NVAPI refresh.");
+            else
+            {
+                _wasProtectedLastRefresh = true;
 
-            return;
+                _lastKernelPowerState = preSnapshot.GpuState;
+
+                using (await _stateLock.LockAsync(token).ConfigureAwait(false))
+                {
+                    if (preSnapshot.GpuState == NvidiaGpuKernelPowerState.Unknown)
+                        SetGpuStateWithoutProcesses(GPUState.Unknown);
+                    else
+                        SetGpuStateWithoutProcesses(GPUState.Inactive, Resource.GPUController_PoweredOn);
+                }
+
+                Log.Instance.Trace($"dGPU eject observation — skipping NVAPI refresh.");
+
+                return;
+            }
         }
 
         var wasProtected = _wasProtectedLastRefresh;
@@ -280,21 +344,29 @@ public class GPUController
             cachedGpuInstanceId = _gpuInstanceId;
         }
 
-        var snapshot = Devices.GetNvidiaGpuPowerSnapshot(_kernelGpuInstanceId ?? cachedGpuInstanceId, out var resolvedKernelInstanceId, inspectSiblings: true);
-        _kernelGpuInstanceId = resolvedKernelInstanceId;
+        var previousInstanceId = _kernelGpuInstanceId ?? cachedGpuInstanceId;
+        var snapshot = Devices.GetNvidiaGpuPowerSnapshot(previousInstanceId, out var resolvedKernelInstanceId, inspectSiblings: true);
+        _kernelGpuInstanceId = snapshot.GpuState == NvidiaGpuKernelPowerState.Unknown ? previousInstanceId : resolvedKernelInstanceId;
         var previousKernelPowerState = _lastKernelPowerState;
         _lastKernelPowerState = snapshot.GpuState;
 
+        if (snapshot.ProblemCode.HasValue)
+        {
+            _lastIdlePowerSample = null;
+            using (await _stateLock.LockAsync(token).ConfigureAwait(false))
+                SetGpuStateWithoutProcesses(GPUState.Unknown);
+            return;
+        }
+
         if (snapshot.GpuState == NvidiaGpuKernelPowerState.NotPresent)
         {
-            _wasReadyForAutoEject = false;
+            _lastIdlePowerSample = null;
             _consecutiveInactiveCount = 0;
             _unattributedWakeTicks.Clear();
-            CurrentPerformanceState = null;
             using (await _stateLock.LockAsync(token).ConfigureAwait(false))
             {
                 _transientWakeProcesses.Clear();
-                SetNvidiaGpuNotFoundState();
+                SetGpuStateWithoutProcesses(GPUState.NvidiaGpuNotFound);
             }
 
             return;
@@ -302,10 +374,11 @@ public class GPUController
 
         if (snapshot.GpuState == NvidiaGpuKernelPowerState.LowPower)
         {
+            _lastIdlePowerSample = null;
             _consecutiveInactiveCount = 0;
 
             string? siblingBlocker = null;
-            if (snapshot.HasActiveSiblingDevice && await hybridModeFeature.ShouldDGPUBeEjectedAsync().ConfigureAwait(false))
+            if (snapshot.HasActiveSiblingDevice && await hybridModeFeature.ShouldDGPUBeEjectedAsync(token).ConfigureAwait(false))
             {
                 var sb = new StringBuilder(Resource.GPUController_Coproc_SleepBlocked);
                 var siblingNames = snapshot.ActiveSiblingNames?
@@ -321,7 +394,6 @@ public class GPUController
                 siblingBlocker = sb.ToString();
             }
 
-            CurrentPerformanceState = null;
             using (await _stateLock.LockAsync(token).ConfigureAwait(false))
             {
                 SetPoweredOffState(siblingBlocker);
@@ -329,24 +401,27 @@ public class GPUController
 
             if (oldState != GPUState.PoweredOff)
             {
-                Log.Instance.Trace($"dGPU is powered off. [reason=kernelPowerState, powerState=D3, activeSiblings={snapshot.ActiveSiblingNames ?? "<none>"}]");
+                Log.Instance.Trace($"dGPU is in low power. [reason=kernelPowerState, powerState={snapshot.GpuState}, activeSiblings={snapshot.ActiveSiblingNames ?? "<none>"}]");
             }
 
-            ScheduleAutoEjectNotifyIfNeeded(hybridModeFeature, readyToEject: !snapshot.HasActiveSiblingDevice);
+            if (snapshot.IsD3)
+                await hybridModeFeature.EnsureDGPUEjectedIfNeededAsync(token).ConfigureAwait(false);
             return;
         }
 
-        _wasReadyForAutoEject = false;
+        if (hybridModeFeature.ShouldKeepDGPUAsleep())
+            return;
 
         NVAPI.Initialize();
 
         var gpu = NVAPI.GetGPU();
         if (gpu is null)
         {
-            CurrentPerformanceState = null;
+            _lastIdlePowerSample = null;
             using (await _stateLock.LockAsync(token).ConfigureAwait(false))
             {
-                SetNvidiaGpuNotFoundState();
+                SetGpuStateWithoutProcesses(GPUState.Unknown,
+                    snapshot.GpuState == NvidiaGpuKernelPowerState.Active ? Resource.GPUController_PoweredOn : null);
             }
 
             return;
@@ -355,9 +430,9 @@ public class GPUController
         var coprocInfo = NVAPI.GetCoprocInfo(gpu);
         if (coprocInfo != null && coprocInfo.PowerState is CoprocPowerState.Gc6 or CoprocPowerState.GcOff)
         {
+            _lastIdlePowerSample = null;
             _consecutiveInactiveCount = 0;
             _lastKernelPowerState = NvidiaGpuKernelPowerState.LowPower;
-            CurrentPerformanceState = null;
             using (await _stateLock.LockAsync(token).ConfigureAwait(false))
             {
                 SetPoweredOffState();
@@ -365,10 +440,9 @@ public class GPUController
 
             if (oldState != GPUState.PoweredOff)
             {
-                Log.Instance.Trace($"dGPU is powered off. [reason=coprocPowerState, powerState={coprocInfo.PowerState}]");
+                Log.Instance.Trace($"dGPU is in low power. [reason=coprocPowerState, powerState={coprocInfo.PowerState}]");
             }
 
-            ScheduleAutoEjectNotifyIfNeeded(hybridModeFeature, readyToEject: !snapshot.HasActiveSiblingDevice);
             return;
         }
 
@@ -376,42 +450,21 @@ public class GPUController
         List<Process> newProcesses;
         List<Process> newAllProcesses;
         string? newGpuInstanceId;
-        string? newPerformanceState;
+        PerformanceStateId? newPerformanceStateId = null;
 
         try
         {
-            CurrentPerformanceState = NVAPI.GetCurrentPerformanceState(gpu);
-            var pState = CurrentPerformanceState ?? gpu.PerformanceStatesInfo?.CurrentPerformanceState?.StateId;
-            var stateId = pState != null ? $"P{(uint)pState}" : null;
-            newPerformanceState = Resource.GPUController_PoweredOn;
-            if (!string.IsNullOrWhiteSpace(stateId))
-            {
-                newPerformanceState += $", {stateId}";
-            }
+            newPerformanceStateId = NVAPI.GetCurrentPerformanceState(gpu) ?? gpu.PerformanceStatesInfo?.CurrentPerformanceState?.StateId;
         }
-        catch (NVIDIAApiException ex) when (ex.Status == Status.PortIdNotFound || ex.Status == Status.GpuNotPowered)
-        {
-            _consecutiveInactiveCount = 0;
-            _lastKernelPowerState = NvidiaGpuKernelPowerState.LowPower;
-            CurrentPerformanceState = null;
-            using (await _stateLock.LockAsync(token).ConfigureAwait(false))
-            {
-                SetPoweredOffState();
-            }
-
-            if (oldState != GPUState.PoweredOff)
-            {
-                Log.Instance.Trace($"dGPU is powered off. [reason=nvapiException, status={ex.Status}]");
-            }
-
-            ScheduleAutoEjectNotifyIfNeeded(hybridModeFeature, readyToEject: !snapshot.HasActiveSiblingDevice);
-            return;
-        }
+        catch (NVIDIAApiException ex) when (ex.Status == Status.PortIdNotFound || ex.Status == Status.GpuNotPowered) { /* Ignore */ }
         catch (Exception ex)
         {
             Log.Instance.Trace($"GPU status exception.", ex);
-            newPerformanceState = null;
         }
+
+        var newPerformanceState = newPerformanceStateId is { } pState
+            ? $"{Resource.GPUController_PoweredOn}, P{(uint)pState}"
+            : Resource.GPUController_PoweredOn;
 
         newGpuInstanceId = cachedGpuInstanceId;
         if (string.IsNullOrEmpty(newGpuInstanceId))
@@ -433,24 +486,20 @@ public class GPUController
         }
         catch (NVIDIAApiException ex)
         {
+            _lastIdlePowerSample = null;
             Log.Instance.Trace($"NVAPI exception in GetActiveProcesses.", ex);
             NVAPI.IsInitialized = false;
             using (await _stateLock.LockAsync(token).ConfigureAwait(false))
             {
-                _state = GPUState.Unknown;
-                _performanceState = null;
-                _processes = [];
-                _systemProcesses = [];
-                _allProcesses = [];
-                _gpuInstanceId = null;
+                SetGpuStateWithoutProcesses(GPUState.Unknown,
+                    snapshot.GpuState == NvidiaGpuKernelPowerState.Active || newPerformanceStateId.HasValue ? newPerformanceState : null,
+                    newPerformanceStateId);
             }
 
             return;
         }
 
-        var feature = IoCContainer.Resolve<HybridModeFeature>();
-
-        if (await feature.GetStateAsync().ConfigureAwait(false) == HybridModeState.Off)
+        if (await hybridModeFeature.GetStateAsync().ConfigureAwait(false) == HybridModeState.Off)
         {
             newProcesses = processNames;
             newState = GPUState.MonitorConnected;
@@ -477,6 +526,17 @@ public class GPUController
 
         string? newSleepBlockerReason = null;
         var blockerInfo = NVAPI.GetCoprocInfo(gpu) ?? coprocInfo;
+        if (await TryPauseForEjectAsync(hybridModeFeature, snapshot.GpuState, resolvedKernelInstanceId, newGpuInstanceId, newState,
+                newPerformanceStateId, blockerInfo, token).ConfigureAwait(false))
+        {
+            using (await _stateLock.LockAsync(token).ConfigureAwait(false))
+            {
+                SetGpuStateWithoutProcesses(GPUState.Inactive, Resource.GPUController_PoweredOn);
+            }
+
+            return;
+        }
+
         if (blockerInfo is not null)
         {
             var reason = FormatBlockerReason(blockerInfo);
@@ -529,6 +589,7 @@ public class GPUController
         {
             _state = newState;
             _performanceState = newPerformanceState;
+            _currentPerformanceState = newPerformanceStateId;
             _processes = newProcesses;
             _systemProcesses = newSystemProcesses;
             _allProcesses = newAllProcesses;
@@ -544,6 +605,13 @@ public class GPUController
             {
                 _ = ApplyPStateAsync(lockedPState);
             }
+        }
+
+        if (hybridModeFeature.ShouldKeepDGPUAsleep()
+            && (newState is GPUState.Active or GPUState.MonitorConnected
+                || (newPerformanceStateId is { } perfState && !NVAPI.IsIdlePerformanceState(perfState))))
+        {
+            hybridModeFeature.CancelEnsureDgpuEjected();
         }
     }
 
@@ -593,7 +661,7 @@ public class GPUController
                     }
                 }
 
-                snapshotStatus = new GPUStatus(_state, _performanceState, _processes, _sleepBlockerReason, _systemProcesses, [.. _transientWakeProcesses]);
+                snapshotStatus = CreateStatusLocked();
             }
 
             if (detected.Count > 0)
@@ -842,6 +910,9 @@ public class GPUController
         if (_cachedSupportedPerformanceStates is { Count: > 0 } cached)
             return cached;
 
+        if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep())
+            return [];
+
         try
         {
             var gpu = NVAPI.GetGPU();
@@ -958,21 +1029,20 @@ public class GPUController
         return _unattributedWakeTicks.Count >= UnattributedWakeThreshold;
     }
 
+    private GPUStatus CreateStatusLocked() => new(_state, _performanceState, _processes, _sleepBlockerReason,
+        _systemProcesses, [.. _transientWakeProcesses], _currentPerformanceState);
+
     private void SetPoweredOffState(string? sleepBlockerReason = null)
     {
-        _state = GPUState.PoweredOff;
-        _performanceState = Resource.GPUController_PoweredOff;
-        _processes = [];
-        _systemProcesses = [];
-        _allProcesses = [];
-        _gpuInstanceId = null;
+        SetGpuStateWithoutProcesses(GPUState.PoweredOff, Resource.GPUController_PoweredOff);
         _sleepBlockerReason = sleepBlockerReason;
     }
 
-    private void SetNvidiaGpuNotFoundState()
+    private void SetGpuStateWithoutProcesses(GPUState state, string? performanceState = null, PerformanceStateId? performanceStateId = null)
     {
-        _state = GPUState.NvidiaGpuNotFound;
-        _performanceState = null;
+        _state = state;
+        _performanceState = performanceState;
+        _currentPerformanceState = performanceStateId;
         _processes = [];
         _systemProcesses = [];
         _allProcesses = [];
@@ -980,60 +1050,51 @@ public class GPUController
         _sleepBlockerReason = null;
     }
 
-    private void ScheduleAutoEjectNotifyIfNeeded(HybridModeFeature hybridModeFeature, bool readyToEject)
+    private async Task<bool> TryPauseForEjectAsync(HybridModeFeature hybridModeFeature, NvidiaGpuKernelPowerState kernelState,
+        string? instanceId, string? monitoredGpuId, GPUState state, PerformanceStateId? performanceState, ICoprocInfo? coprocInfo,
+        CancellationToken token)
     {
-        var transitionedToReady = readyToEject && !_wasReadyForAutoEject;
-        _wasReadyForAutoEject = readyToEject;
-
-        if (hybridModeFeature.ShouldKeepDGPUAsleep())
+        if (kernelState != NvidiaGpuKernelPowerState.Active || instanceId is null
+            || !string.Equals(instanceId, monitoredGpuId, StringComparison.OrdinalIgnoreCase)
+            || state != GPUState.Inactive || !NVAPI.IsIdlePerformanceState(performanceState) || NVAPI.HasActiveSleepBlocker(coprocInfo))
         {
-            return;
+            _lastIdlePowerSample = null;
+            return false;
         }
 
-        var cooldown = transitionedToReady ? AutoEjectTransitionDebounce : AutoEjectNotifyCooldown;
-        if (DateTime.UtcNow - _lastAutoEjectNotifyUtc < cooldown)
+        var sample = IoCContainer.Resolve<SensorsGroupController>().LatestNvidiaPowerSample;
+        var hasLowPowerSamples = false;
+        if (sample is not null && string.Equals(sample.InstanceId, instanceId, StringComparison.OrdinalIgnoreCase)
+            && Environment.TickCount64 - sample.Tick <= EjectPowerSampleMaxAge.TotalMilliseconds)
         {
-            return;
+            if (sample.Watts >= IdleEjectPowerLimitWatts)
+            {
+                _lastIdlePowerSample = null;
+                return false;
+            }
+
+            var previous = _lastIdlePowerSample;
+            _lastIdlePowerSample = sample;
+            if (previous is null || previous.HardwareVersion != sample.HardwareVersion || previous.Tick >= sample.Tick
+                || !string.Equals(previous.InstanceId, sample.InstanceId, StringComparison.OrdinalIgnoreCase)
+                || sample.Tick - previous.Tick > Math.Max(Interval * 2L, (long)EjectPowerSampleMaxAge.TotalMilliseconds))
+            {
+                return false;
+            }
+
+            hasLowPowerSamples = true;
+        }
+        else
+        {
+            _lastIdlePowerSample = null;
         }
 
-        if (Interlocked.CompareExchange(ref _isAutoNotifyInFlight, 1, 0) != 0)
-        {
-            return;
-        }
+        if (!await hybridModeFeature.TryWaitForDgpuSleepAsync(instanceId, hasLowPowerSamples, token).ConfigureAwait(false))
+            return false;
 
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                if (!await hybridModeFeature.ShouldDGPUBeEjectedAsync().ConfigureAwait(false))
-                {
-                    return;
-                }
-
-                var dgpuNotify = IoCContainer.Resolve<DGPUNotify>();
-                if (!await dgpuNotify.IsSupportedAsync().ConfigureAwait(false))
-                {
-                    return;
-                }
-
-                if (!await dgpuNotify.IsDGPUAvailableAsync().ConfigureAwait(false))
-                {
-                    return;
-                }
-
-                _lastAutoEjectNotifyUtc = DateTime.UtcNow;
-                Log.Instance.Trace($"dGPU is powered off while eject is expected; notifying BIOS. [readyToEject={readyToEject}, transitioned={transitionedToReady}]");
-                await dgpuNotify.NotifyAsync(false).ConfigureAwait(false);
-            }
-            catch (Exception ex)
-            {
-                Log.Instance.Trace($"Failed to notify dGPU status on PoweredOff transition.", ex);
-            }
-            finally
-            {
-                Interlocked.Exchange(ref _isAutoNotifyInFlight, 0);
-            }
-        });
+        _lastIdlePowerSample = null;
+        Log.Instance.Trace($"dGPU polling paused while waiting for D3. [hasLowPowerSamples={hasLowPowerSamples}, pState={performanceState}]");
+        return true;
     }
 
     private static string? GetBlockerReasonText(CoprocBlockerReason flag) => flag switch

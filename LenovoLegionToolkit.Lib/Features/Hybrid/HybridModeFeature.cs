@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using LenovoLegionToolkit.Lib.Controllers;
 using LenovoLegionToolkit.Lib.Features.Hybrid.Notify;
 using LenovoLegionToolkit.Lib.System;
 using LenovoLegionToolkit.Lib.System.Management;
@@ -12,9 +13,10 @@ namespace LenovoLegionToolkit.Lib.Features.Hybrid;
 
 public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuModeFeature, DGPUNotify dgpuNotify, BiosHybridModeFeature biosHybridMode) : IFeature<HybridModeState>
 {
+    private static readonly TimeSpan EjectCheckTimeout = TimeSpan.FromSeconds(2);
     private readonly Lock _ensureLock = new();
     private CancellationTokenSource? _ensureDGPUEjectedIfNeededCancellationTokenSource;
-    private int _isEnsuringEjected;
+    private int _ejectNotificationInFlight;
 
     private HybridModeState? _lastState;
 
@@ -158,7 +160,25 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
         }
     }
 
-    public async Task<bool> ShouldDGPUBeEjectedAsync()
+    public async Task<bool> ShouldDGPUBeEjectedAsync(CancellationToken cancellationToken = default)
+    {
+        if (Displays.HasActiveNvidiaDisplay() == true)
+        {
+            return false;
+        }
+
+        try
+        {
+            return await IsEjectModeAsync().WaitAsync(EjectCheckTimeout, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException ex)
+        {
+            Log.Instance.Trace($"Timed out checking whether dGPU eject is expected.", ex);
+            return false;
+        }
+    }
+
+    internal async Task<bool> IsEjectModeAsync()
     {
         if (!await igpuModeFeature.IsSupportedAsync().ConfigureAwait(false))
         {
@@ -174,168 +194,218 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
         };
     }
 
-    public async Task EnsureDGPUEjectedIfNeededAsync()
+    private async Task TryNotifyDgpuEjectAsync(string instanceId, CancellationTokenSource source, CancellationToken token)
     {
-        if (Volatile.Read(ref _isEnsuringEjected) != 0)
+        if (Volatile.Read(ref _ejectNotificationInFlight) != 0)
         {
             return;
         }
+
+        var notificationStarted = false;
+        try
+        {
+            await dgpuNotify.TryNotifyEjectAsync(instanceId, async () =>
+            {
+                if (token.IsCancellationRequested || !await IsEjectModeAsync().WaitAsync(EjectCheckTimeout, token).ConfigureAwait(false)
+                    || Displays.HasActiveNvidiaDisplay() is not false)
+                {
+                    return false;
+                }
+
+                var snapshot = Devices.GetNvidiaGpuPowerSnapshot(instanceId, out var resolvedId, inspectSiblings: false);
+                if (!snapshot.IsD3 || !string.Equals(instanceId, resolvedId, StringComparison.OrdinalIgnoreCase))
+                    return false;
+
+                lock (_ensureLock)
+                {
+                    if (token.IsCancellationRequested || !ReferenceEquals(_ensureDGPUEjectedIfNeededCancellationTokenSource, source))
+                    {
+                        return false;
+                    }
+
+                    notificationStarted = Interlocked.CompareExchange(ref _ejectNotificationInFlight, 1, 0) == 0;
+                    return notificationStarted;
+                }
+            }).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (notificationStarted)
+            {
+                Volatile.Write(ref _ejectNotificationInFlight, 0);
+            }
+        }
+    }
+
+    public Task EnsureDGPUEjectedIfNeededAsync(CancellationToken cancellationToken = default) =>
+        TryStartEjectObservationAsync(null, checkD0Activity: !IoCContainer.Resolve<GPUController>().IsStarted, cancellationToken);
+
+    internal Task<bool> TryWaitForDgpuSleepAsync(string instanceId, bool hasLowPowerSamples, CancellationToken cancellationToken) =>
+        TryStartEjectObservationAsync(instanceId, checkD0Activity: !hasLowPowerSamples, cancellationToken);
+
+    private async Task<bool> TryStartEjectObservationAsync(string? idleInstanceId, bool checkD0Activity, CancellationToken cancellationToken)
+    {
+        if (ShouldKeepDGPUAsleep())
+        {
+            return false;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        using var preflight = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        preflight.CancelAfter(EjectCheckTimeout);
 
         try
         {
-            if (!await dgpuNotify.IsSupportedAsync().ConfigureAwait(false)
-                || !await ShouldDGPUBeEjectedAsync().ConfigureAwait(false))
+            if (!await dgpuNotify.IsSupportedAsync().WaitAsync(preflight.Token).ConfigureAwait(false)
+                || !await ShouldDGPUBeEjectedAsync(preflight.Token).ConfigureAwait(false))
             {
-                return;
+                return false;
             }
 
-            var initialSnapshot = Devices.GetNvidiaGpuPowerSnapshot(null, out _, inspectSiblings: false);
-            if (initialSnapshot.GpuState == NvidiaGpuKernelPowerState.NotPresent
-                && !await dgpuNotify.IsDGPUAvailableAsync().ConfigureAwait(false))
+            var snapshot = Devices.GetNvidiaGpuPowerSnapshot(idleInstanceId, out var instanceId, inspectSiblings: false);
+            if (instanceId is null
+                || (idleInstanceId is not null && !string.Equals(idleInstanceId, instanceId, StringComparison.OrdinalIgnoreCase)))
             {
-                return;
+                return false;
             }
 
-            if (Interlocked.CompareExchange(ref _isEnsuringEjected, 1, 0) != 0)
+            string[]? nvidiaEngineKeys = null;
+            if (!snapshot.IsD3)
             {
-                return;
+                if (snapshot.GpuState != NvidiaGpuKernelPowerState.Active || (idleInstanceId is null && !checkD0Activity))
+                {
+                    return false;
+                }
+
+                if (checkD0Activity)
+                {
+                    nvidiaEngineKeys = await Task.Run(Displays.GetNvidiaGpuEngineKeys, preflight.Token).WaitAsync(preflight.Token).ConfigureAwait(false);
+                    if (nvidiaEngineKeys.Length == 0 || !await WMI.Win32.AreGpuEnginesIdleAsync(nvidiaEngineKeys, preflight.Token)
+                            .WaitAsync(preflight.Token).ConfigureAwait(false))
+                    {
+                        return false;
+                    }
+                }
             }
+
+            CancellationTokenSource source;
+            CancellationToken token;
+            lock (_ensureLock)
+            {
+                preflight.Token.ThrowIfCancellationRequested();
+                if (_ensureDGPUEjectedIfNeededCancellationTokenSource is not null)
+                {
+                    return false;
+                }
+
+                source = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+                token = source.Token;
+                Volatile.Write(ref _ensureDGPUEjectedIfNeededCancellationTokenSource, source);
+            }
+
+            _ = Task.Run(() => ObserveDgpuEjectAsync(instanceId, snapshot.IsD3, nvidiaEngineKeys, source, token));
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException) when (preflight.IsCancellationRequested)
+        {
+            Log.Instance.Trace($"Timed out starting dGPU eject observation.");
+            return false;
         }
         catch (Exception ex)
         {
-            Log.Instance.Trace($"Failed to check initial dGPU eject state.", ex);
-            return;
+            Log.Instance.Trace($"Failed to start dGPU eject observation.", ex);
+            return false;
         }
+    }
 
-        var (myCts, token) = ResetEnsureCancellationToken();
+    private async Task ObserveDgpuEjectAsync(string instanceId, bool enteredD3, string[]? nvidiaEngineKeys,
+        CancellationTokenSource source, CancellationToken token)
+    {
+        const int maxSteps = 12;
+        const int notifyRetryDelaySteps = 2;
+        var siblingWaitSteps = 0;
+        var nextNotifyStep = 0;
 
-        _ = Task.Run(async () =>
+        try
         {
-            try
+            for (var step = 0; step < maxSteps; step++)
             {
-                const int activeProtectDelayMs = 2500;
-                const int backgroundWatchDelayMs = 10000;
-                const int maxActiveProtectSteps = 10;
-                const int maxTotalSteps = 14;
-
-                var step = 1;
-                var siblingWaitSteps = 0;
-                string? cachedInstanceId = null;
-
-                Log.Instance.Trace($"Will make sure that dGPU is ejected. [protectSteps={maxActiveProtectSteps}, totalSteps={maxTotalSteps}]");
-
-                while (step <= maxTotalSteps)
+                await Task.Delay(TimeSpan.FromMilliseconds(2500), token).ConfigureAwait(false);
+                if (!await ShouldDGPUBeEjectedAsync(token).ConfigureAwait(false))
                 {
-                    if (step == maxActiveProtectSteps + 1)
-                    {
-                        ReleaseProtectionFlagIfOwner(myCts);
-                        Log.Instance.Trace($"Active eject protection window ended; continuing low-overhead background watch.");
-                    }
+                    return;
+                }
 
-                    var delayMs = step <= maxActiveProtectSteps ? activeProtectDelayMs : backgroundWatchDelayMs;
-                    await Task.Delay(delayMs, token).ConfigureAwait(false);
+                var snapshot = Devices.GetNvidiaGpuPowerSnapshot(instanceId, out var resolvedId, inspectSiblings: true);
+                if (!string.Equals(instanceId, resolvedId, StringComparison.OrdinalIgnoreCase)
+                    || (enteredD3 && snapshot.GpuState == NvidiaGpuKernelPowerState.Active))
+                {
+                    return;
+                }
 
-                    if (token.IsCancellationRequested)
+                if (!snapshot.IsD3)
+                {
+                    if (snapshot.GpuState == NvidiaGpuKernelPowerState.Active)
                     {
-                        Log.Instance.Trace($"Cancelled, aborting...");
-                        break;
-                    }
-
-                    if (!await ShouldDGPUBeEjectedAsync().ConfigureAwait(false))
-                    {
-                        Log.Instance.Trace($"dGPU eject is no longer expected, aborting...");
-                        break;
-                    }
-
-                    var snapshot = Devices.GetNvidiaGpuPowerSnapshot(cachedInstanceId, out cachedInstanceId, inspectSiblings: true);
-                    if (snapshot.GpuState == NvidiaGpuKernelPowerState.NotPresent
-                        || !await dgpuNotify.IsDGPUAvailableAsync().ConfigureAwait(false))
-                    {
-                        Log.Instance.Trace($"dGPU already unavailable, aborting...");
-                        break;
-                    }
-
-                    if (snapshot.GpuState == NvidiaGpuKernelPowerState.LowPower)
-                    {
-                        if (!snapshot.HasActiveSiblingDevice)
+                        nvidiaEngineKeys ??= await Task.Run(Displays.GetNvidiaGpuEngineKeys, token)
+                            .WaitAsync(EjectCheckTimeout, token).ConfigureAwait(false);
+                        if (nvidiaEngineKeys.Length == 0 || !await WMI.Win32.AreGpuEnginesIdleAsync(nvidiaEngineKeys, token)
+                                .WaitAsync(EjectCheckTimeout, token).ConfigureAwait(false))
                         {
-                            siblingWaitSteps = 0;
-                            Log.Instance.Trace($"dGPU and sibling devices are in low power; notifying BIOS... [step={step}/{maxTotalSteps}]");
-                            await dgpuNotify.NotifyAsync(false).ConfigureAwait(false);
-                        }
-                        else if (++siblingWaitSteps >= 3)
-                        {
-                            siblingWaitSteps = 0;
-                            Log.Instance.Trace($"dGPU is in low power while sibling device remains active ({snapshot.ActiveSiblingNames}); sending fallback BIOS notify... [step={step}/{maxTotalSteps}]");
-                            await dgpuNotify.NotifyAsync(false).ConfigureAwait(false);
-                        }
-                        else
-                        {
-                            Log.Instance.Trace($"Waiting for active PCIe sibling device(s) to enter D3: {snapshot.ActiveSiblingNames}");
+                            return;
                         }
                     }
-                    else
-                    {
-                        siblingWaitSteps = 0;
-                    }
 
-                    step++;
+                    siblingWaitSteps = 0;
+                    continue;
+                }
+
+                enteredD3 = true;
+                var siblingsReady = !snapshot.HasActiveSiblingDevice || ++siblingWaitSteps >= 3;
+                if (siblingsReady && step >= nextNotifyStep)
+                {
+                    await TryNotifyDgpuEjectAsync(instanceId, source, token).WaitAsync(token).ConfigureAwait(false);
+                    nextNotifyStep = step + notifyRetryDelaySteps;
                 }
             }
-            catch (OperationCanceledException)
-            {
-                Log.Instance.Trace($"Cancelled, aborting...");
-            }
-            catch (Exception ex)
-            {
-                Log.Instance.Trace($"Failed to ensure dGPU is ejected", ex);
-            }
-            finally
-            {
-                ReleaseProtectionFlagIfOwner(myCts);
-            }
-        }, token);
-    }
-
-    public bool ShouldKeepDGPUAsleep() => Volatile.Read(ref _isEnsuringEjected) != 0;
-
-    private (CancellationTokenSource Cts, CancellationToken Token) ResetEnsureCancellationToken()
-    {
-        CancellationTokenSource? oldCts;
-        var newCts = new CancellationTokenSource();
-        lock (_ensureLock)
-        {
-            oldCts = _ensureDGPUEjectedIfNeededCancellationTokenSource;
-            _ensureDGPUEjectedIfNeededCancellationTokenSource = newCts;
         }
-
-        oldCts?.Cancel();
-        oldCts?.Dispose();
-        return (newCts, newCts.Token);
-    }
-
-    private void ReleaseProtectionFlagIfOwner(CancellationTokenSource ownerCts)
-    {
-        lock (_ensureLock)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            if (ReferenceEquals(_ensureDGPUEjectedIfNeededCancellationTokenSource, ownerCts))
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"Failed to observe dGPU eject.", ex);
+        }
+        finally
+        {
+            lock (_ensureLock)
             {
-                Interlocked.Exchange(ref _isEnsuringEjected, 0);
+                if (ReferenceEquals(_ensureDGPUEjectedIfNeededCancellationTokenSource, source))
+                {
+                    Volatile.Write(ref _ensureDGPUEjectedIfNeededCancellationTokenSource, null);
+                    source.Dispose();
+                }
             }
         }
     }
 
-    private void CancelEnsureDgpuEjected()
+    public bool ShouldKeepDGPUAsleep() => Volatile.Read(ref _ensureDGPUEjectedIfNeededCancellationTokenSource) is not null;
+
+    public void CancelEnsureDgpuEjected()
     {
-        CancellationTokenSource? oldCts;
+        CancellationTokenSource? source;
         lock (_ensureLock)
         {
-            oldCts = _ensureDGPUEjectedIfNeededCancellationTokenSource;
-            _ensureDGPUEjectedIfNeededCancellationTokenSource = null;
+            source = _ensureDGPUEjectedIfNeededCancellationTokenSource;
+            Volatile.Write(ref _ensureDGPUEjectedIfNeededCancellationTokenSource, null);
         }
 
-        oldCts?.Cancel();
-        oldCts?.Dispose();
+        source?.Cancel();
+        source?.Dispose();
     }
 
     private async Task<bool> NeedsGraphicsDeviceSwitchAsync(HybridModeState target)

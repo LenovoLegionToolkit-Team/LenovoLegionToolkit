@@ -25,7 +25,8 @@ public class DGPUFeatureFlagsNotify : AbstractDGPUNotify
         }
     }
 
-    protected override Task NotifyDGPUStatusAsync(bool state) => WMI.LenovoOtherMethod.SetDGPUDeviceStatusAsync(state);
+    protected override Task<bool> NotifyDGPUStatusAsync(bool state, Func<Task<bool>>? canInvokeAsync) =>
+        WMI.LenovoOtherMethod.SetDGPUDeviceStatusAsync(state, canInvokeAsync);
 
     protected override async Task<HardwareId> GetDGPUHardwareIdAsync()
     {

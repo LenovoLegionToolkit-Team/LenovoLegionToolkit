@@ -10,7 +10,7 @@ public class DGPUNotify(DGPUGamezoneNotify gamezoneNotify, DGPUCapabilityNotify 
     private readonly AsyncLock _lock = new();
 
     private bool _resolved;
-    private IDGPUNotify? _dgpuNotify;
+    private AbstractDGPUNotify? _dgpuNotify;
 
     private DGPUCapabilityNotify CapabilityNotify => capabilityNotify;
     private DGPUFeatureFlagsNotify FeatureFlagsNotify => featureFlagsNotify;
@@ -18,19 +18,19 @@ public class DGPUNotify(DGPUGamezoneNotify gamezoneNotify, DGPUCapabilityNotify 
 
     public bool ExperimentalGPUWorkingMode { get; set; }
 
-    public event EventHandler<bool>? Notified
+    public event EventHandler<DgpuAvailabilityChanged>? AvailabilityChanged
     {
         add
         {
-            CapabilityNotify.Notified += value;
-            FeatureFlagsNotify.Notified += value;
-            GamezoneNotify.Notified += value;
+            CapabilityNotify.AvailabilityChanged += value;
+            FeatureFlagsNotify.AvailabilityChanged += value;
+            GamezoneNotify.AvailabilityChanged += value;
         }
         remove
         {
-            CapabilityNotify.Notified -= value;
-            FeatureFlagsNotify.Notified -= value;
-            GamezoneNotify.Notified -= value;
+            CapabilityNotify.AvailabilityChanged -= value;
+            FeatureFlagsNotify.AvailabilityChanged -= value;
+            GamezoneNotify.AvailabilityChanged -= value;
         }
     }
 
@@ -47,16 +47,17 @@ public class DGPUNotify(DGPUGamezoneNotify gamezoneNotify, DGPUCapabilityNotify 
         return await dgpuNotify.IsSupportedAsync().ConfigureAwait(false);
     }
 
-    public async Task<bool> IsDGPUAvailableAsync()
-    {
-        var dgpuNotify = await ResolveInternalAsync().ConfigureAwait(false) ?? throw new InvalidOperationException($"No supported feature found [type={GetType().Name}]");
-        return await dgpuNotify.IsDGPUAvailableAsync().ConfigureAwait(false);
-    }
-
     public async Task NotifyAsync(bool publish = true)
     {
         var dgpuNotify = await ResolveInternalAsync().ConfigureAwait(false) ?? throw new InvalidOperationException($"No supported feature found [type={GetType().Name}]");
         await dgpuNotify.NotifyAsync(publish).ConfigureAwait(false);
+    }
+
+    internal async Task<bool> TryNotifyEjectAsync(string instanceId, Func<Task<bool>> canInvokeAsync)
+    {
+        var dgpuNotify = await ResolveInternalAsync().ConfigureAwait(false);
+        return dgpuNotify is not null && await dgpuNotify.IsSupportedAsync().ConfigureAwait(false)
+            && await dgpuNotify.TryNotifyEjectAsync(instanceId, canInvokeAsync).ConfigureAwait(false);
     }
 
     public async Task NotifyLaterIfNeededAsync()
@@ -65,7 +66,7 @@ public class DGPUNotify(DGPUGamezoneNotify gamezoneNotify, DGPUCapabilityNotify 
         await dgpuNotify.NotifyLaterIfNeededAsync().ConfigureAwait(false);
     }
 
-    private async Task<IDGPUNotify?> ResolveAsync()
+    private async Task<AbstractDGPUNotify?> ResolveAsync()
     {
         if (!ExperimentalGPUWorkingMode)
             return await GamezoneNotify.IsSupportedAsync().ConfigureAwait(false) ? GamezoneNotify : null;
@@ -79,7 +80,7 @@ public class DGPUNotify(DGPUGamezoneNotify gamezoneNotify, DGPUCapabilityNotify 
         return null;
     }
 
-    private async Task<IDGPUNotify?> ResolveInternalAsync()
+    private async Task<AbstractDGPUNotify?> ResolveInternalAsync()
     {
         using (await _lock.LockAsync().ConfigureAwait(false))
         {

@@ -8,8 +8,10 @@ using System.Windows;
 using System.Windows.Controls.Primitives;
 using LenovoLegionToolkit.Lib;
 using LenovoLegionToolkit.Lib.Controllers;
+using LenovoLegionToolkit.Lib.Features.Hybrid;
 using LenovoLegionToolkit.Lib.Listeners;
 using LenovoLegionToolkit.Lib.Settings;
+using LenovoLegionToolkit.Lib.System;
 using LenovoLegionToolkit.Lib.Utils;
 using LenovoLegionToolkit.WPF.Resources;
 using LenovoLegionToolkit.WPF.Windows.Dashboard;
@@ -19,8 +21,11 @@ namespace LenovoLegionToolkit.WPF.Controls.Dashboard;
 public partial class DiscreteGPUControl
 {
     private readonly GPUController _gpuController = IoCContainer.Resolve<GPUController>();
+    private readonly HybridModeFeature _hybridModeFeature = IoCContainer.Resolve<HybridModeFeature>();
     private readonly ApplicationSettings _settings = IoCContainer.Resolve<ApplicationSettings>();
     private readonly NativeWindowsMessageListener _nativeWindowsMessageListener = IoCContainer.Resolve<NativeWindowsMessageListener>();
+
+    private long _displayDeviceVersion;
 
     public DiscreteGPUControl()
     {
@@ -36,14 +41,23 @@ public partial class DiscreteGPUControl
 
     protected override async Task OnRefreshAsync()
     {
-        if (!IsVisible || Window.GetWindow(this)?.WindowState == WindowState.Minimized)
+        while (IsVisible && Window.GetWindow(this)?.WindowState != WindowState.Minimized)
+        {
+            var version = _displayDeviceVersion;
+            var isSupported = await Task.Run(_gpuController.IsSupported);
+            if (version != _displayDeviceVersion)
+                continue;
+
+            if (!IsVisible || Window.GetWindow(this)?.WindowState == WindowState.Minimized)
+                return;
+
+            if (!isSupported)
+                throw new NotSupportedException();
+
+            _gpuController.Interval = _settings.Store.GPUMonitoringInterval;
+            await _gpuController.StartAsync();
             return;
-
-        if (!_gpuController.IsSupported())
-            throw new InvalidOperationException("Unsupported operation");
-
-        _gpuController.Interval = _settings.Store.GPUMonitoringInterval;
-        await _gpuController.StartAsync();
+        }
     }
 
     private async void NativeWindowsMessageListener_Changed(object? sender, NativeWindowsMessageListener.ChangedEventArgs e)
@@ -51,6 +65,7 @@ public partial class DiscreteGPUControl
         if (e.Message != NativeWindowsMessage.DisplayDeviceChanged)
             return;
 
+        _displayDeviceVersion++;
         if (Window.GetWindow(this)?.WindowState == WindowState.Minimized)
             return;
 
@@ -69,29 +84,48 @@ public partial class DiscreteGPUControl
             await _gpuController.StopAsync();
     }
 
-    private void GpuController_Refreshed(object? sender, GPUStatus e) => Dispatcher.Invoke(() =>
+    private void GpuController_Refreshed(object? sender, GPUStatus e) => _ = Dispatcher.InvokeAsync(() => UpdateGpuStatus(e));
+
+    private async Task HideIfGpuStillMissingAsync()
+    {
+        var version = _displayDeviceVersion;
+        var kernelState = await Task.Run(() => Devices.GetNvidiaGpuKernelPowerState(null, out _));
+        if (version == _displayDeviceVersion && IsVisible && kernelState == NvidiaGpuKernelPowerState.NotPresent)
+        {
+            Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void UpdateGpuStatus(GPUStatus e)
     {
         if (!IsVisible)
             return;
 
-        var tooltipStringBuilder = new StringBuilder(Resource.DiscreteGPUControl_PerformanceState);
-        tooltipStringBuilder.AppendLine().Append("- ").Append(e.PerformanceState ?? Resource.DiscreteGPUControl_PerformanceState_Unknown);
-
-        if (e.State is GPUState.Unknown or GPUState.NvidiaGpuNotFound)
+        if (e.State == GPUState.NvidiaGpuNotFound)
         {
-            _discreteGPUStatusActiveIndicator.Visibility = Visibility.Collapsed;
-            _discreteGPUStatusInactiveIndicator.Visibility = Visibility.Collapsed;
-            _discreteGPUStatusDescription.Text = "-";
-            _gpuInfoButton.ToolTip = null;
-            _gpuInfoButton.IsEnabled = false;
-            Visibility = Visibility.Collapsed;
+            _ = HideIfGpuStillMissingAsync();
             return;
         }
 
-        if (e.State is GPUState.MonitorConnected)
-            tooltipStringBuilder.AppendLine().AppendLine().Append(Resource.DiscreteGPUControl_MonitorConnected);
+        var tooltipStringBuilder = new StringBuilder(Resource.DiscreteGPUControl_PerformanceState);
+        tooltipStringBuilder.AppendLine().Append("- ").Append(e.PerformanceState ?? Resource.DiscreteGPUControl_PerformanceState_Unknown);
 
-        if (e.State is GPUState.Active or GPUState.MonitorConnected)
+        if (e.State is GPUState.MonitorConnected)
+        {
+            tooltipStringBuilder.AppendLine().AppendLine().Append(Resource.DiscreteGPUControl_MonitorConnected);
+        }
+
+        var pollingPaused = _hybridModeFeature.ShouldKeepDGPUAsleep();
+        if (e.State == GPUState.Unknown)
+        {
+            _discreteGPUStatusActiveIndicator.Visibility = Visibility.Collapsed;
+            _discreteGPUStatusInactiveIndicator.Visibility = Visibility.Collapsed;
+            _discreteGPUStatusPoweredOffIndicator.Visibility = Visibility.Collapsed;
+            _discreteGPUStatusDescription.Text = e.PerformanceState ?? "-";
+            _gpuInfoButton.ToolTip = tooltipStringBuilder.ToString();
+            _gpuInfoButton.IsEnabled = false;
+        }
+        else if (e.State is GPUState.Active or GPUState.MonitorConnected)
         {
             var processesStringBuilder = new StringBuilder();
 
@@ -107,7 +141,7 @@ public partial class DiscreteGPUControl
             _discreteGPUStatusActiveIndicator.Visibility = Visibility.Visible;
             _discreteGPUStatusInactiveIndicator.Visibility = Visibility.Collapsed;
             _discreteGPUStatusPoweredOffIndicator.Visibility = Visibility.Collapsed;
-            _discreteGPUStatusDescription.Text = _gpuController.CurrentPerformanceState is { } pState
+            _discreteGPUStatusDescription.Text = e.PerformanceStateId is { } pState
                 ? $"{Resource.Active} (P{(uint)pState})"
                 : Resource.Active;
             tooltipStringBuilder.AppendLine().AppendLine().Append(processesStringBuilder);
@@ -116,7 +150,7 @@ public partial class DiscreteGPUControl
                 tooltipStringBuilder.AppendLine().AppendLine().Append(e.SleepBlockerReason);
             }
             _gpuInfoButton.ToolTip = tooltipStringBuilder.ToString();
-            _gpuInfoButton.IsEnabled = true;
+            _gpuInfoButton.IsEnabled = !pollingPaused;
         }
         else if (e.State is GPUState.PoweredOff)
         {
@@ -136,7 +170,7 @@ public partial class DiscreteGPUControl
             _discreteGPUStatusActiveIndicator.Visibility = Visibility.Collapsed;
             _discreteGPUStatusInactiveIndicator.Visibility = Visibility.Visible;
             _discreteGPUStatusPoweredOffIndicator.Visibility = Visibility.Collapsed;
-            _discreteGPUStatusDescription.Text = _gpuController.CurrentPerformanceState is { } pState
+            _discreteGPUStatusDescription.Text = e.PerformanceStateId is { } pState
                 ? $"{Resource.Inactive} (P{(uint)pState})"
                 : Resource.Inactive;
             if (e.SystemProcesses.Count > 0)
@@ -150,14 +184,15 @@ public partial class DiscreteGPUControl
                 tooltipStringBuilder.AppendLine().AppendLine().Append(e.SleepBlockerReason);
             }
             _gpuInfoButton.ToolTip = tooltipStringBuilder.ToString();
-            _gpuInfoButton.IsEnabled = true;
+            _gpuInfoButton.IsEnabled = !pollingPaused;
         }
 
-        _deactivateGPUButton.IsEnabled = e.State is GPUState.Active or GPUState.Inactive;
-        _killAppsMenuItem.IsEnabled = e.State is GPUState.Active;
-        _restartGPUMenuItem.IsEnabled = e.State is GPUState.Active or GPUState.Inactive;
+        var canDeactivate = !pollingPaused && e.State is (GPUState.Active or GPUState.Inactive);
+        _deactivateGPUButton.IsEnabled = canDeactivate;
+        _killAppsMenuItem.IsEnabled = canDeactivate && e.State == GPUState.Active;
+        _restartGPUMenuItem.IsEnabled = canDeactivate;
 
-        if (e.State is GPUState.Active or GPUState.Inactive)
+        if (canDeactivate)
         {
             _deactivateGPUButtonText.SetResourceReference(ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
             _deactivateGPUButtonIcon.SetResourceReference(ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
@@ -169,7 +204,7 @@ public partial class DiscreteGPUControl
         }
 
         _content.Visibility = Visibility.Visible;
-    });
+    }
 
     private void DeactivateGPUButton_Click(object sender, RoutedEventArgs e)
     {

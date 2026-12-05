@@ -57,7 +57,8 @@ public class GPUOverclockController
 
         var kernelPowerState = Devices.GetNvidiaGpuKernelPowerState(null, out _);
         if (kernelPowerState == NvidiaGpuKernelPowerState.NotPresent
-            || (kernelPowerState == NvidiaGpuKernelPowerState.LowPower && await hybridModeFeature.ShouldDGPUBeEjectedAsync().ConfigureAwait(false)))
+            || (kernelPowerState == NvidiaGpuKernelPowerState.LowPower && await hybridModeFeature.ShouldDGPUBeEjectedAsync().ConfigureAwait(false))
+            || hybridModeFeature.ShouldKeepDGPUAsleep())
         {
             return false;
         }
@@ -246,6 +247,11 @@ public class GPUOverclockController
 
     private (int Min, int Max) GetVoltageRangeMv()
     {
+        if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep())
+        {
+            return (FallbackMinVoltageMv, FallbackMaxVoltageMv);
+        }
+
         try
         {
             NVAPI.Initialize();
@@ -284,6 +290,11 @@ public class GPUOverclockController
     {
         var coreFallback = (FallbackMinCoreDeltaMhz, FallbackMaxCoreDeltaMhz);
         var memoryFallback = (FallbackMinMemoryDeltaMhz, FallbackMaxMemoryDeltaMhz);
+
+        if (IoCContainer.Resolve<HybridModeFeature>().ShouldKeepDGPUAsleep())
+        {
+            return (coreFallback, memoryFallback);
+        }
 
         try
         {

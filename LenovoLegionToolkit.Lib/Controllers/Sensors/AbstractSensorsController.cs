@@ -273,7 +273,8 @@ public abstract class AbstractSensorsController(GPUController gpuController) : I
         if (gpuController.IsSupported())
             await gpuController.StartAsync().ConfigureAwait(false);
 
-        if (await gpuController.GetLastKnownStateAsync().ConfigureAwait(false) is GPUState.PoweredOff)
+        if (await gpuController.GetLastKnownStateAsync().ConfigureAwait(false) is GPUState.PoweredOff
+            || hybridModeFeature.ShouldKeepDGPUAsleep())
             return GPUInfo.Empty;
 
         try

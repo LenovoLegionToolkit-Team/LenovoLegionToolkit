@@ -81,7 +81,7 @@ public class OverclockDiscreteGPUControl : AbstractRefreshingControl
 
     protected override async Task OnRefreshAsync()
     {
-        if (!await _controller.IsSupportedAsync())
+        if (!await Task.Run(_controller.IsSupportedAsync))
             throw new NotSupportedException();
 
         var (enabled, _) = _controller.GetState();
@@ -98,10 +98,10 @@ public class OverclockDiscreteGPUControl : AbstractRefreshingControl
         await RefreshAsync();
     }
 
-    private void Controller_Changed(object? sender, EventArgs e) => Dispatcher.Invoke(async () =>
+    private void Controller_Changed(object? sender, EventArgs e) => _ = Dispatcher.InvokeAsync(() =>
     {
         Visibility = Visibility.Visible;
-        await RefreshAsync();
+        _ = RefreshAsync();
     });
 
     private async void Toggle_Click(object sender, RoutedEventArgs e)

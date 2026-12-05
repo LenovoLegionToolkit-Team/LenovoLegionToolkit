@@ -40,6 +40,7 @@ public static class HybridModeControlFactory
     private class ComboBoxHybridModeControl : AbstractComboBoxFeatureCardControl<HybridModeState>
     {
         private readonly DGPUNotify _dgpuNotify = IoCContainer.Resolve<DGPUNotify>();
+        private long _lastDgpuAvailabilitySequence;
 
         private readonly Button _infoButton = new()
         {
@@ -57,7 +58,7 @@ public static class HybridModeControlFactory
             AutomationProperties.SetName(_infoButton, Resource.ComboBoxHybridModeControl_Title);
             AutomationProperties.SetHelpText(_infoButton, Resource.Information);
 
-            _dgpuNotify.Notified += DGPUNotify_Notified;
+            _dgpuNotify.AvailabilityChanged += DGPUNotify_AvailabilityChanged;
         }
 
         protected override FrameworkElement GetAccessory(ComboBox comboBox)
@@ -121,27 +122,23 @@ public static class HybridModeControlFactory
             return TimeSpan.FromSeconds(5);
         }
 
-        private void DGPUNotify_Notified(object? sender, bool e) => Dispatcher.Invoke(() =>
+        private void DGPUNotify_AvailabilityChanged(object? sender, DgpuAvailabilityChanged e) => _ = Dispatcher.InvokeAsync(() =>
         {
-            if (e)
+            if (e.Sequence <= _lastDgpuAvailabilitySequence)
             {
-                SnackbarHelper.Show(Resource.DGPU_Connected_Title, type: SnackbarType.Info);
-            }
-            else
-            {
-                SnackbarHelper.Show(Resource.DGPU_Disconnected_Title, type: SnackbarType.Info);
+                return;
             }
 
+            _lastDgpuAvailabilitySequence = e.Sequence;
             var feature = IoCContainer.Resolve<ApplicationSettings>();
             if (feature.Store.EnableHardwareSensors)
             {
                 var controller = IoCContainer.Resolve<SensorsGroupController>();
-                controller.IsDgpuConnected = e;
-                if (e)
-                {
-                    controller.NeedRefreshHardware("NvidiaGPU");
-                }
+                controller.IsDgpuConnected = e.IsAvailable;
             }
+
+            if (e.ShowNotification)
+                SnackbarHelper.Show(e.IsAvailable ? Resource.DGPU_Connected_Title : Resource.DGPU_Disconnected_Title, type: SnackbarType.Info);
         });
 
         private async void InfoButton_Click(object sender, RoutedEventArgs e)
