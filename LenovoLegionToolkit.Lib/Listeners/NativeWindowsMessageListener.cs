@@ -219,7 +219,7 @@ public class NativeWindowsMessageListener : NativeWindow, IListener<NativeWindow
 
         if (m.Msg == WM_APP_CHECK_CAPS)
         {
-            var isOn = IsToggled(VIRTUAL_KEY.VK_CAPITAL);
+            var isOn = m.WParam != 0;
             if (isOn != _lastCapslockState)
             {
                 _lastCapslockState = isOn;
@@ -230,7 +230,7 @@ public class NativeWindowsMessageListener : NativeWindow, IListener<NativeWindow
 
         if (m.Msg == WM_APP_CHECK_NUMLOCK)
         {
-            var isOn = IsToggled(VIRTUAL_KEY.VK_NUMLOCK);
+            var isOn = m.WParam != 0;
             if (isOn != _lastNumlockState)
             {
                 _lastNumlockState = isOn;
@@ -375,39 +375,32 @@ public class NativeWindowsMessageListener : NativeWindow, IListener<NativeWindow
         var isKeyDown = wParam.Value == PInvoke.WM_KEYDOWN;
 
         if (kbStruct.vkCode == (ulong)VIRTUAL_KEY.VK_CAPITAL)
-            PostLockKeyCheck(WM_APP_CHECK_CAPS, isKeyDown);
+            PostLockKeyCheck(WM_APP_CHECK_CAPS, VIRTUAL_KEY.VK_CAPITAL, isKeyDown);
 
         if (kbStruct.vkCode == (ulong)VIRTUAL_KEY.VK_NUMLOCK)
-            PostLockKeyCheck(WM_APP_CHECK_NUMLOCK, isKeyDown);
+            PostLockKeyCheck(WM_APP_CHECK_NUMLOCK, VIRTUAL_KEY.VK_NUMLOCK, isKeyDown);
 
         return PInvoke.CallNextHookEx(HHOOK.Null, nCode, wParam, lParam);
     }
 
-    private void PostLockKeyCheck(uint message, bool isKeyDown)
+    private void PostLockKeyCheck(uint message, VIRTUAL_KEY key, bool isKeyDown)
     {
         var hwnd = new HWND(Handle);
 
-        if (!isKeyDown)
-        {
-            PInvoke.PostMessage(hwnd, message, 0, 0);
-            return;
-        }
-
-        // Windows only toggles the key after the hook returns, so check again a moment later
+        // Windows only toggles the key after the hook returns, so on key down check a moment later
         // to show the popup on press. The key up check is still there as a fallback.
-        _ = Task.Delay(10).ContinueWith(_ => PInvoke.PostMessage(hwnd, message, 0, 0), TaskScheduler.Default);
+        if (isKeyDown)
+            _ = Task.Delay(10).ContinueWith(_ => ReadAndPost(), TaskScheduler.Default);
+        else
+            ReadAndPost();
+
+        // GetKeyState is per thread, and the UI thread's copy can lag behind by 100ms+ since it doesn't get
+        // keyboard input itself. A new thread starts out with the current state, so read it there and post
+        // the result back.
+        void ReadAndPost() => new Thread(() => PInvoke.PostMessage(hwnd, message, IsToggled(key) ? 1u : 0u, 0)) { IsBackground = true }.Start();
     }
 
-    // GetKeyState is per thread, and this thread's copy can lag behind by 100ms+ since it doesn't get
-    // keyboard input itself. A new thread starts out with the current state.
-    private static bool IsToggled(VIRTUAL_KEY key)
-    {
-        var isOn = false;
-        var thread = new Thread(() => isOn = (PInvoke.GetKeyState((int)key) & 0x1) != 0);
-        thread.Start();
-        thread.Join();
-        return isOn;
-    }
+    private static bool IsToggled(VIRTUAL_KEY key) => (PInvoke.GetKeyState((int)key) & 0x1) != 0;
 
     private static unsafe HDEVNOTIFY RegisterDeviceNotification(IntPtr handle)
     {
