@@ -1026,7 +1026,7 @@ Le changement de mode peut nécessiter un redémarrage.</value>
     <value>Processus</value>
   </data>
   <data name="DiscreteGPUControl_SystemProcesses" xml:space="preserve">
-    <value>Processes (System)</value>
+    <value>System processes</value>
   </data>
   <data name="DiscreteGPUControl_PStateApplyFailedMessage" xml:space="preserve">
     <value>The discrete GPU did not accept the selected performance state.</value>
@@ -1494,8 +1494,11 @@ Soyez très prudent avec cette option !</value>
   <data name="GodModeSettingsWindow_GPU_TotalProcessingPowerTargetOnAcOffsetFromBaselineControl_Info" xml:space="preserve">
     <value>Useful to cap CPU power consumption to manage temperatures and optimize thermal headroom for the GPU.</value>
   </data>
-  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied" xml:space="preserve">
-    <value>The preset was saved. The GPU power target could not be applied. You can try again when the discrete GPU is active.</value>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Message" xml:space="preserve">
+    <value>The preset was saved, but the GPU power target could not be applied while the discrete GPU is inactive.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Title" xml:space="preserve">
+    <value>GPU power target not applied</value>
   </data>
   <data name="GodModeSettingsWindow_LegionSpaceWarning_Title" xml:space="preserve">
     <value>Les paramètres du mode personnalisé ne seront pas appliqués correctement lorsque l'espace de légion ou ses services sont en cours d'exécution.</value>
