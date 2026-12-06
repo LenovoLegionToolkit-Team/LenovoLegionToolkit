@@ -517,7 +517,7 @@ public partial class SensorsControlV2
             if (_activeSensorItems.Contains(SensorItem.CpuFrequency)) UpdateValue(_cpuCoreClockBar, _cpuCoreClockLabel, 6000, cpuClock, $"{cpuClock / 1000.0:0.0} {Resource.GHz}");
             if (_activeSensorItems.Contains(SensorItem.CpuTemperature)) UpdateValue(_cpuTemperatureBar, _cpuTemperatureLabel, 100, cpuTemp, GetTemperatureText(cpuTemp));
             if (_activeSensorItems.Contains(SensorItem.CpuPower)) UpdateValue(_cpuPowerLabel, $"{cpuPower:0} {Resource.Watt}");
-            if (_activeSensorItems.Contains(SensorItem.CpuFanSpeed)) UpdateValue(_cpuFanSpeedBar, _cpuFanSpeedLabel, data.CPU.MaxFanSpeed, data.CPU.FanSpeed, $"{data.CPU.FanSpeed} {Resource.RPM}", $"{data.CPU.MaxFanSpeed} {Resource.RPM}");
+            if (_activeSensorItems.Contains(SensorItem.CpuFanSpeed)) UpdateValue(_cpuFanSpeedBar, _cpuFanSpeedLabel, data.CPU.MaxFanSpeed, data.CPU.FanSpeed, $"{data.CPU.FanSpeed} {Resource.RPM}", $"{data.CPU.MaxFanSpeed} {Resource.RPM}", allowInvalidMax: true);
 
             // --- GPU ---
             if (_activeSensorItems.Contains(SensorItem.GpuUtilization)) UpdateValue(_gpuUtilizationBar, _gpuUtilizationLabel, 100, gpuUsage, $"{gpuUsage:0}{Resource.Percent}");
@@ -555,7 +555,7 @@ public partial class SensorsControlV2
                 }
             }
 
-            if (_activeSensorItems.Contains(SensorItem.GpuFanSpeed)) UpdateValue(_gpuFanSpeedBar, _gpuFanSpeedLabel, data.GPU.MaxFanSpeed, data.GPU.FanSpeed, $"{data.GPU.FanSpeed} {Resource.RPM}", $"{data.GPU.MaxFanSpeed} {Resource.RPM}");
+            if (_activeSensorItems.Contains(SensorItem.GpuFanSpeed)) UpdateValue(_gpuFanSpeedBar, _gpuFanSpeedLabel, data.GPU.MaxFanSpeed, data.GPU.FanSpeed, $"{data.GPU.FanSpeed} {Resource.RPM}", $"{data.GPU.MaxFanSpeed} {Resource.RPM}", allowInvalidMax: true);
 
             // --- Motherboard ---
             if (_activeSensorItems.Contains(SensorItem.MotherboardTemperature)) UpdateValue(_motherboardTemperatureBar, _motherboardTemperatureLabel, 100, data.MotherboardTemperature, GetTemperatureText(data.MotherboardTemperature), GetTemperatureText(100));
@@ -660,13 +660,13 @@ public partial class SensorsControlV2
         return memoryUsage >= 0 ? $"{memoryUsage:0}{Resource.Percent}" : "-";
     }
 
-    private static void UpdateValue(RangeBase bar, TextBlock label, double max, double value, string text, string? toolTipText = null)
+    private static void UpdateValue(RangeBase bar, TextBlock label, double max, double value, string text, string? toolTipText = null, bool allowInvalidMax = false)
     {
         bool isMaxInvalid = double.IsNaN(max) || double.IsInfinity(max) || max <= 0;
 
         bool isValueInvalid = double.IsNaN(value) || double.IsInfinity(value) || value < 0;
 
-        if (isMaxInvalid || isValueInvalid)
+        if (isValueInvalid || (!allowInvalidMax && isMaxInvalid))
         {
             bar.Minimum = 0;
             bar.Maximum = 1;
@@ -674,6 +674,15 @@ public partial class SensorsControlV2
             label.Text = "-";
             label.ToolTip = null;
             label.Tag = 0;
+        }
+        else if (isMaxInvalid)
+        {
+            bar.Minimum = 0;
+            bar.Maximum = 1;
+            bar.Value = 0;
+            label.Text = text;
+            label.ToolTip = null;
+            label.Tag = value;
         }
         else
         {
