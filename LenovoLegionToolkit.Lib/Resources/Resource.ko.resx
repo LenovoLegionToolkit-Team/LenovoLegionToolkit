@@ -220,55 +220,55 @@
     <value>GB</value>
   </data>
   <data name="GPUController_Coproc_Blocker_ActiveResources" xml:space="preserve">
-    <value>Programs still holding GPU resources</value>
+    <value>Active GPU resources</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DeviceCheck" xml:space="preserve">
-    <value>Display or hardware connection checks</value>
+    <value>Hardware connection check</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DisplayActive" xml:space="preserve">
-    <value>Active displays attached</value>
+    <value>Display active</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DriverBusy" xml:space="preserve">
-    <value>Background NVIDIA driver tasks</value>
+    <value>Driver hold</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DriverNotReady" xml:space="preserve">
-    <value>Incomplete driver sleep preparation</value>
+    <value>Driver sleep preparation</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DriverQuery" xml:space="preserve">
-    <value>Software querying GPU status</value>
-  </data>
-  <data name="GPUController_Coproc_Blocker_Other" xml:space="preserve">
-    <value>Other driver locks ({0})</value>
+    <value>GPU status query</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PerfBoost" xml:space="preserve">
-    <value>Display event or performance boost lock</value>
+    <value>Performance boost lock</value>
   </data>
   <data name="GPUController_Coproc_Blocker_Peripheral" xml:space="preserve">
-    <value>Connected devices or audio subsystems</value>
+    <value>Audio or peripheral active</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PipelineActive" xml:space="preserve">
-    <value>Ongoing GPU rendering or compute</value>
+    <value>Active GPU pipeline</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_PowerBudget" xml:space="preserve">
+    <value>Power budget query</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PowerPolicy" xml:space="preserve">
-    <value>Power policy restrictions</value>
+    <value>Power policy restriction</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PowerTransition" xml:space="preserve">
-    <value>Ongoing power state transition</value>
+    <value>Power transition</value>
   </data>
   <data name="GPUController_Coproc_Blocker_WakeCooldown" xml:space="preserve">
-    <value>Post-wake cooldown period</value>
+    <value>Wake cooldown</value>
   </data>
   <data name="GPUController_Coproc_Blocker_WakeLock" xml:space="preserve">
-    <value>Driver keeping GPU awake</value>
+    <value>Driver wake lock</value>
   </data>
   <data name="GPUController_Coproc_Blocker_Workload" xml:space="preserve">
-    <value>Pending GPU workloads</value>
+    <value>Pending GPU workload</value>
   </data>
   <data name="GPUController_Coproc_NoSleepSupport" xml:space="preserve">
-    <value>GPU sleep (RTD3 / GC-OFF) is not supported</value>
+    <value>GPU sleep is not supported.</value>
   </data>
   <data name="GPUController_Coproc_SleepBlocked" xml:space="preserve">
-    <value>Sleep blocked by</value>
+    <value>Sleep blocked ({0})</value>
   </data>
   <data name="GPUController_PoweredOff" xml:space="preserve">
     <value>전원 꺼짐</value>
