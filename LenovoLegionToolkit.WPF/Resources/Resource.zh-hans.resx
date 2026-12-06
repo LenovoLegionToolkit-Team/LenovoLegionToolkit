@@ -1027,7 +1027,7 @@
     <value>正在使用显卡的进程</value>
   </data>
   <data name="DiscreteGPUControl_SystemProcesses" xml:space="preserve">
-    <value>Processes (System)</value>
+    <value>System processes</value>
   </data>
   <data name="DiscreteGPUControl_PStateApplyFailedMessage" xml:space="preserve">
     <value>独立显卡不支持指定的性能状态。</value>
@@ -1501,8 +1501,11 @@
   <data name="GodModeSettingsWindow_GPU_TotalProcessingPowerTargetOnAcOffsetFromBaselineControl_Info" xml:space="preserve">
     <value>适合限制 CPU 设置最大功耗以降低 GPU 散热压力。</value>
   </data>
-  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied" xml:space="preserve">
-    <value>The preset was saved. The GPU power target could not be applied. You can try again when the discrete GPU is active.</value>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Message" xml:space="preserve">
+    <value>The preset was saved, but the GPU power target could not be applied while the discrete GPU is inactive.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Title" xml:space="preserve">
+    <value>GPU power target not applied</value>
   </data>
   <data name="GodModeSettingsWindow_LegionSpaceWarning_Title" xml:space="preserve">
     <value>自定义模式无法在 Legion Space 或其服务运行时正确生效</value>
