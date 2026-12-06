@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Windows.Win32;
@@ -61,8 +62,8 @@ public class NativeWindowsMessageListener : NativeWindow, IListener<NativeWindow
         _smartFnLockController = smartFnLockController;
         _powerModeFeature = powerModeFeature;
 
-        _lastCapslockState = (PInvoke.GetKeyState((int)VIRTUAL_KEY.VK_CAPITAL) & 0x1) != 0;
-        _lastNumlockState = (PInvoke.GetKeyState((int)VIRTUAL_KEY.VK_NUMLOCK) & 0x1) != 0;
+        _lastCapslockState = IsToggled(VIRTUAL_KEY.VK_CAPITAL);
+        _lastNumlockState = IsToggled(VIRTUAL_KEY.VK_NUMLOCK);
         _kbProc = LowLevelKeyboardProc;
     }
 
@@ -218,7 +219,7 @@ public class NativeWindowsMessageListener : NativeWindow, IListener<NativeWindow
 
         if (m.Msg == WM_APP_CHECK_CAPS)
         {
-            var isOn = (PInvoke.GetKeyState((int)VIRTUAL_KEY.VK_CAPITAL) & 0x1) != 0;
+            var isOn = IsToggled(VIRTUAL_KEY.VK_CAPITAL);
             if (isOn != _lastCapslockState)
             {
                 _lastCapslockState = isOn;
@@ -229,7 +230,7 @@ public class NativeWindowsMessageListener : NativeWindow, IListener<NativeWindow
 
         if (m.Msg == WM_APP_CHECK_NUMLOCK)
         {
-            var isOn = (PInvoke.GetKeyState((int)VIRTUAL_KEY.VK_NUMLOCK) & 0x1) != 0;
+            var isOn = IsToggled(VIRTUAL_KEY.VK_NUMLOCK);
             if (isOn != _lastNumlockState)
             {
                 _lastNumlockState = isOn;
@@ -368,16 +369,44 @@ public class NativeWindowsMessageListener : NativeWindow, IListener<NativeWindow
 
         _smartFnLockController.OnKeyboardEvent(wParam.Value, kbStruct);
 
-        if (wParam.Value != PInvoke.WM_KEYUP)
+        if (wParam.Value is not (PInvoke.WM_KEYDOWN or PInvoke.WM_KEYUP))
             return PInvoke.CallNextHookEx(HHOOK.Null, nCode, wParam, lParam);
 
+        var isKeyDown = wParam.Value == PInvoke.WM_KEYDOWN;
+
         if (kbStruct.vkCode == (ulong)VIRTUAL_KEY.VK_CAPITAL)
-            PInvoke.PostMessage(new HWND(Handle), WM_APP_CHECK_CAPS, 0, 0);
+            PostLockKeyCheck(WM_APP_CHECK_CAPS, isKeyDown);
 
         if (kbStruct.vkCode == (ulong)VIRTUAL_KEY.VK_NUMLOCK)
-            PInvoke.PostMessage(new HWND(Handle), WM_APP_CHECK_NUMLOCK, 0, 0);
+            PostLockKeyCheck(WM_APP_CHECK_NUMLOCK, isKeyDown);
 
         return PInvoke.CallNextHookEx(HHOOK.Null, nCode, wParam, lParam);
+    }
+
+    private void PostLockKeyCheck(uint message, bool isKeyDown)
+    {
+        var hwnd = new HWND(Handle);
+
+        if (!isKeyDown)
+        {
+            PInvoke.PostMessage(hwnd, message, 0, 0);
+            return;
+        }
+
+        // Windows only toggles the key after the hook returns, so check again a moment later
+        // to show the popup on press. The key up check is still there as a fallback.
+        _ = Task.Delay(10).ContinueWith(_ => PInvoke.PostMessage(hwnd, message, 0, 0), TaskScheduler.Default);
+    }
+
+    // GetKeyState is per thread, and this thread's copy can lag behind by 100ms+ since it doesn't get
+    // keyboard input itself. A new thread starts out with the current state.
+    private static bool IsToggled(VIRTUAL_KEY key)
+    {
+        var isOn = false;
+        var thread = new Thread(() => isOn = (PInvoke.GetKeyState((int)key) & 0x1) != 0);
+        thread.Start();
+        thread.Join();
+        return isOn;
     }
 
     private static unsafe HDEVNOTIFY RegisterDeviceNotification(IntPtr handle)
