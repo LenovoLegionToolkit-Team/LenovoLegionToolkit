@@ -225,6 +225,9 @@
   <data name="GPUController_Coproc_Blocker_DeviceCheck" xml:space="preserve">
     <value>Перевірки дисплея або апаратного з'єднання</value>
   </data>
+  <data name="GPUController_Coproc_Blocker_DisplayActive" xml:space="preserve">
+    <value>Active displays attached</value>
+  </data>
   <data name="GPUController_Coproc_Blocker_DriverBusy" xml:space="preserve">
     <value>Фонові завдання драйвера NVIDIA</value>
   </data>
@@ -234,17 +237,11 @@
   <data name="GPUController_Coproc_Blocker_DriverQuery" xml:space="preserve">
     <value>Програми опитують стан ГП</value>
   </data>
-  <data name="GPUController_Coproc_Blocker_EngineActive" xml:space="preserve">
-    <value>Активний рушій ГП</value>
-  </data>
-  <data name="GPUController_Coproc_Blocker_IdleTimer" xml:space="preserve">
-    <value>Таймер очікування перед переходом у сон</value>
-  </data>
   <data name="GPUController_Coproc_Blocker_Other" xml:space="preserve">
     <value>Інші блокування драйвера ({0})</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PerfBoost" xml:space="preserve">
-    <value>Активне блокування прискорення продуктивності</value>
+    <value>Display event or performance boost lock</value>
   </data>
   <data name="GPUController_Coproc_Blocker_Peripheral" xml:space="preserve">
     <value>Підключені пристрої або аудіопідсистеми</value>
