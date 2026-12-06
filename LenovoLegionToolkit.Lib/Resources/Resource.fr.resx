@@ -225,6 +225,9 @@
   <data name="GPUController_Coproc_Blocker_DeviceCheck" xml:space="preserve">
     <value>Display or hardware connection checks</value>
   </data>
+  <data name="GPUController_Coproc_Blocker_DisplayActive" xml:space="preserve">
+    <value>Active displays attached</value>
+  </data>
   <data name="GPUController_Coproc_Blocker_DriverBusy" xml:space="preserve">
     <value>Background NVIDIA driver tasks</value>
   </data>
@@ -234,17 +237,11 @@
   <data name="GPUController_Coproc_Blocker_DriverQuery" xml:space="preserve">
     <value>Software querying GPU status</value>
   </data>
-  <data name="GPUController_Coproc_Blocker_EngineActive" xml:space="preserve">
-    <value>Active GPU engine</value>
-  </data>
-  <data name="GPUController_Coproc_Blocker_IdleTimer" xml:space="preserve">
-    <value>Idle cooldown timer before sleep</value>
-  </data>
   <data name="GPUController_Coproc_Blocker_Other" xml:space="preserve">
     <value>Other driver locks ({0})</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PerfBoost" xml:space="preserve">
-    <value>Active performance boost lock</value>
+    <value>Display event or performance boost lock</value>
   </data>
   <data name="GPUController_Coproc_Blocker_Peripheral" xml:space="preserve">
     <value>Connected devices or audio subsystems</value>
