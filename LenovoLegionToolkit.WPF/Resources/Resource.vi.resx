@@ -1025,7 +1025,7 @@ Chuyển đổi giữa các chế độ có thể cần phải khởi động l�
     <value>Các tiến trình</value>
   </data>
   <data name="DiscreteGPUControl_SystemProcesses" xml:space="preserve">
-    <value>Processes (System)</value>
+    <value>System processes</value>
   </data>
   <data name="DiscreteGPUControl_PStateApplyFailedMessage" xml:space="preserve">
     <value>GPU rời không chấp nhận trạng thái hiệu năng đã chọn.</value>
@@ -1494,8 +1494,11 @@ THẬT CẨN THẬN KHI SỬ DỤNG LỰA CHỌN NÀY!!! KHÔNG NÊN SỬ DỤNG
   <data name="GodModeSettingsWindow_GPU_TotalProcessingPowerTargetOnAcOffsetFromBaselineControl_Info" xml:space="preserve">
     <value>Hữu ích trong việc giới hạn mức tiêu thụ điện năng của CPU nhằm quản lý nhiệt độ và tối ưu hóa khoảng trống nhiệt cho GPU.</value>
   </data>
-  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied" xml:space="preserve">
-    <value>The preset was saved. The GPU power target could not be applied. You can try again when the discrete GPU is active.</value>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Message" xml:space="preserve">
+    <value>The preset was saved, but the GPU power target could not be applied while the discrete GPU is inactive.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Title" xml:space="preserve">
+    <value>GPU power target not applied</value>
   </data>
   <data name="GodModeSettingsWindow_LegionSpaceWarning_Title" xml:space="preserve">
     <value>Các cài đặt trong Chế độ Tùy chỉnh sẽ không được áp dụng chính xác khi Legion Space hoặc các dịch vụ liên quan đang chạy.</value>
