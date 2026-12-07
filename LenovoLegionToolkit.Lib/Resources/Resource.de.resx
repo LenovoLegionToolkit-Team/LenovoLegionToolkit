@@ -220,49 +220,52 @@
     <value>SF</value>
   </data>
   <data name="GPUController_Coproc_Blocker_ActiveResources" xml:space="preserve">
-    <value>Active GPU resources</value>
+    <value>Apps holding GPU resources</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DeviceCheck" xml:space="preserve">
-    <value>Hardware connection check</value>
+    <value>Device scan active</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DisplayActive" xml:space="preserve">
-    <value>Display active</value>
+    <value>Display output active</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DriverBusy" xml:space="preserve">
-    <value>Driver hold</value>
+    <value>NVIDIA driver hold</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DriverNotReady" xml:space="preserve">
-    <value>Driver sleep preparation</value>
+    <value>Preparing GPU for sleep</value>
   </data>
   <data name="GPUController_Coproc_Blocker_DriverQuery" xml:space="preserve">
-    <value>GPU status query</value>
+    <value>App polling GPU driver</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_GraphicsDriverHold" xml:space="preserve">
+    <value>Windows graphics driver hold</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PerfBoost" xml:space="preserve">
-    <value>Performance boost lock</value>
+    <value>Display or boost event</value>
   </data>
   <data name="GPUController_Coproc_Blocker_Peripheral" xml:space="preserve">
-    <value>Audio or peripheral active</value>
+    <value>HDMI/DP audio or device active</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PipelineActive" xml:space="preserve">
-    <value>Active GPU pipeline</value>
+    <value>3D or compute activity</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PowerBudget" xml:space="preserve">
-    <value>Power budget query</value>
+    <value>App querying power or memory</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PowerPolicy" xml:space="preserve">
-    <value>Power policy restriction</value>
+    <value>Power plan blocking sleep</value>
   </data>
   <data name="GPUController_Coproc_Blocker_PowerTransition" xml:space="preserve">
-    <value>Power transition</value>
+    <value>Switching power state</value>
   </data>
   <data name="GPUController_Coproc_Blocker_WakeCooldown" xml:space="preserve">
-    <value>Wake cooldown</value>
+    <value>Idle cooldown timer</value>
   </data>
   <data name="GPUController_Coproc_Blocker_WakeLock" xml:space="preserve">
-    <value>Driver wake lock</value>
+    <value>Driver holding GPU awake</value>
   </data>
   <data name="GPUController_Coproc_Blocker_Workload" xml:space="preserve">
-    <value>Pending GPU workload</value>
+    <value>GPU tasks active</value>
   </data>
   <data name="GPUController_Coproc_NoSleepSupport" xml:space="preserve">
     <value>GPU sleep is not supported.</value>
