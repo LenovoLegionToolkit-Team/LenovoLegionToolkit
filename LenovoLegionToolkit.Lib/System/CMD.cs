@@ -22,8 +22,11 @@ public static class CMD
         using var cmd = new Process();
         cmd.StartInfo.UseShellExecute = false;
         cmd.StartInfo.CreateNoWindow = createNoWindow;
-        cmd.StartInfo.RedirectStandardOutput = createNoWindow;
-        cmd.StartInfo.RedirectStandardError = createNoWindow;
+        // Do not redirect for fire-and-forget runs: the process outlives this
+        // method, and disposing our Process object must not close its pipes.
+        var redirectOutput = createNoWindow && waitForExit;
+        cmd.StartInfo.RedirectStandardOutput = redirectOutput;
+        cmd.StartInfo.RedirectStandardError = redirectOutput;
         cmd.StartInfo.WindowStyle = createNoWindow ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal;
         cmd.StartInfo.FileName = file;
         if (!string.IsNullOrWhiteSpace(arguments))
@@ -55,12 +58,16 @@ public static class CMD
 
         // Drain output while the process is running. Otherwise a process writing
         // more than the pipe buffer would block forever waiting for us to read.
-        var outputTask = createNoWindow ? cmd.StandardOutput.ReadToEndAsync() : Task.FromResult(string.Empty);
-        var errorTask = createNoWindow ? cmd.StandardError.ReadToEndAsync() : Task.FromResult(string.Empty);
+        var outputTask = redirectOutput ? cmd.StandardOutput.ReadToEndAsync() : Task.FromResult(string.Empty);
+        var errorTask = redirectOutput ? cmd.StandardError.ReadToEndAsync() : Task.FromResult(string.Empty);
 
         try
         {
             await cmd.WaitForExitAsync(ct).ConfigureAwait(false);
+            // A child process can inherit the redirected handles and keep the
+            // pipes open after the root process exits. Keep this wait bounded by
+            // the same timeout/cancellation token.
+            await Task.WhenAll(outputTask, errorTask).WaitAsync(ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

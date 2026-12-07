@@ -36,6 +36,10 @@ public class AutomationProcessor(
     private List<AutomationPipeline> _pipelines = [];
     private CancellationTokenSource? _cts;
 
+    // Events raised synchronously by a step (for example a God Mode preset
+    // change) must not cancel the pipeline that produced them.
+    private readonly AsyncLocal<int> _stepDepth = new();
+
     public bool IsEnabled => settings.Store.IsEnabled;
 
     public event EventHandler<List<AutomationPipeline>>? PipelinesChanged;
@@ -138,7 +142,7 @@ public class AutomationProcessor(
 
         // Cancel before acquiring the lock, otherwise a stuck pipeline
         // would block this call forever and could never be interrupted.
-        if (_cts is not null)
+        if (_cts is not null && _stepDepth.Value == 0)
             await _cts.CancelAsync().ConfigureAwait(false);
 
         using (await _runLock.LockAsync().ConfigureAwait(false))
@@ -190,7 +194,7 @@ public class AutomationProcessor(
 
         // Cancel before acquiring the lock, otherwise a stuck pipeline
         // would block new events forever and could never be interrupted.
-        if (_cts is not null)
+        if (_cts is not null && _stepDepth.Value == 0)
             await _cts.CancelAsync().ConfigureAwait(false);
 
         using (await _runLock.LockAsync().ConfigureAwait(false))
@@ -200,12 +204,12 @@ public class AutomationProcessor(
             if (!IsEnabled)
                 return;
 
+            _cts = new CancellationTokenSource();
+            var ct = _cts.Token;
+
             List<AutomationPipeline> pipelines;
             using (await _ioLock.LockAsync().ConfigureAwait(false))
                 pipelines = _pipelines.ToList();
-
-            _cts = new CancellationTokenSource();
-            var ct = _cts.Token;
 
             foreach (var pipeline in pipelines)
             {
@@ -234,7 +238,15 @@ public class AutomationProcessor(
                     Log.Instance.Trace($"Running pipeline... [name={pipeline.Name}, trigger={pipeline.Trigger}, steps.Count={pipeline.Steps.Count}]");
 
                     var otherPipelines = pipelines.Where(p => p.Id != pipeline.Id).ToList();
-                    await pipeline.RunAsync(otherPipelines, ct).ConfigureAwait(false);
+                    _stepDepth.Value++;
+                    try
+                    {
+                        await pipeline.RunAsync(otherPipelines, ct).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        _stepDepth.Value--;
+                    }
 
                     Log.Instance.Trace($"Pipeline completed successfully. [name={pipeline.Name}, trigger={pipeline.Trigger}]");
                 }

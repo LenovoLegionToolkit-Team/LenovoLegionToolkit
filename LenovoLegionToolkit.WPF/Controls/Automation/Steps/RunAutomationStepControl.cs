@@ -161,7 +161,7 @@ public class RunAutomationStepControl : AbstractAutomationStepControl<RunAutomat
             if (_checkBoxProcessCheckInstance.IsChecked != AutomationStep.CheckInstance)
                 RaiseChanged();
         };
-        _timeoutSeconds.TextChanged += (_, _) =>
+        _timeoutSeconds.ValueChanged += (_, _) =>
         {
             if (((int?)_timeoutSeconds.Value ?? 0) != (AutomationStep.TimeoutSeconds ?? 0))
                 RaiseChanged();
