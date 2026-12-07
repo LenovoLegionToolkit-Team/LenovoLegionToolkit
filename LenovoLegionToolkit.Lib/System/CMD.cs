@@ -58,8 +58,8 @@ public static class CMD
 
         // Drain output while the process is running. Otherwise a process writing
         // more than the pipe buffer would block forever waiting for us to read.
-        var outputTask = redirectOutput ? cmd.StandardOutput.ReadToEndAsync() : Task.FromResult(string.Empty);
-        var errorTask = redirectOutput ? cmd.StandardError.ReadToEndAsync() : Task.FromResult(string.Empty);
+        var outputTask = redirectOutput ? cmd.StandardOutput.ReadToEndAsync(ct) : Task.FromResult(string.Empty);
+        var errorTask = redirectOutput ? cmd.StandardError.ReadToEndAsync(ct) : Task.FromResult(string.Empty);
 
         try
         {
@@ -71,6 +71,8 @@ public static class CMD
         }
         catch (OperationCanceledException)
         {
+            var rootExited = cmd.HasExited;
+
             TryKill(cmd);
             await DrainAsync(outputTask, errorTask).ConfigureAwait(false);
 
@@ -78,7 +80,10 @@ public static class CMD
             {
                 Log.Instance.Trace($"Timed out, process killed. [file={file}, argument={arguments}, timeout={timeout}]");
 
-                throw new TimeoutException($"Process did not exit within {timeout}. [file={file}]");
+                var message = rootExited
+                    ? $"Process exited, but redirected output did not close within {timeout}. [file={file}]"
+                    : $"Process did not exit within {timeout}. [file={file}]";
+                throw new TimeoutException(message);
             }
 
             throw;
@@ -100,8 +105,13 @@ public static class CMD
     {
         try
         {
-            if (!process.HasExited)
-                process.Kill(entireProcessTree: true);
+            // Even if the root process already exited, try to tear down any
+            // children that may still be holding the redirected pipes.
+            process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException)
+        {
+            // The process exited before we could kill the tree.
         }
         catch (Exception ex)
         {

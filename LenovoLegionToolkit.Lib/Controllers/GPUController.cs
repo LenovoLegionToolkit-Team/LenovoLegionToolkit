@@ -82,7 +82,21 @@ public class GPUController
 
         _refreshCancellationTokenSource = new CancellationTokenSource();
         var token = _refreshCancellationTokenSource.Token;
-        _ = RefreshLoopAsync(startupDelay, token);
+
+        // Do not flow the automation step context into the long-lived refresh
+        // loop. Events raised by the loop are independent of the step that
+        // happened to start it.
+        if (ExecutionContext.IsFlowSuppressed())
+        {
+            _ = RefreshLoopAsync(startupDelay, token);
+        }
+        else
+        {
+            using (ExecutionContext.SuppressFlow())
+            {
+                _ = RefreshLoopAsync(startupDelay, token);
+            }
+        }
 
         return Task.CompletedTask;
     }

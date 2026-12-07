@@ -149,6 +149,9 @@ public class AutomationProcessor(
         {
             Log.Instance.Trace($"Pipeline run starting...");
 
+            _cts = new CancellationTokenSource();
+            var ct = _cts.Token;
+
             try
             {
                 List<AutomationPipeline> pipelines;
@@ -158,7 +161,16 @@ public class AutomationProcessor(
                 }
 
                 var otherPipelines = pipelines.Where(p => p.Id != pipeline.Id).ToList();
-                await pipeline.DeepCopy().RunAsync(otherPipelines).ConfigureAwait(false);
+
+                _stepDepth.Value++;
+                try
+                {
+                    await pipeline.DeepCopy().RunAsync(otherPipelines, ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    _stepDepth.Value--;
+                }
 
                 Log.Instance.Trace($"Pipeline run finished successfully.");
             }
@@ -192,10 +204,21 @@ public class AutomationProcessor(
     {
         Log.Instance.Trace($"Run pending...");
 
-        // Cancel before acquiring the lock, otherwise a stuck pipeline
-        // would block new events forever and could never be interrupted.
-        if (_cts is not null && _stepDepth.Value == 0)
-            await _cts.CancelAsync().ConfigureAwait(false);
+        // Cancel the active run before waiting for the lock, so an event can
+        // interrupt a stuck pipeline. Publish a fresh source for this run
+        // before waiting as well: later events must be able to cancel a run
+        // that is still queued behind the lock.
+        var isExternalEvent = _stepDepth.Value == 0;
+        CancellationTokenSource? pendingCts = null;
+        if (isExternalEvent)
+        {
+            pendingCts = new CancellationTokenSource();
+            var previousCts = _cts;
+            _cts = pendingCts;
+
+            if (previousCts is not null)
+                await previousCts.CancelAsync().ConfigureAwait(false);
+        }
 
         using (await _runLock.LockAsync().ConfigureAwait(false))
         {
@@ -204,8 +227,9 @@ public class AutomationProcessor(
             if (!IsEnabled)
                 return;
 
-            _cts = new CancellationTokenSource();
-            var ct = _cts.Token;
+            var runCts = pendingCts ?? new CancellationTokenSource();
+            _cts = runCts;
+            var ct = runCts.Token;
 
             List<AutomationPipeline> pipelines;
             using (await _ioLock.LockAsync().ConfigureAwait(false))
