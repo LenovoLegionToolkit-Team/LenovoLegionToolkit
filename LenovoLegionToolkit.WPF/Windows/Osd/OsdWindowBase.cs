@@ -796,7 +796,14 @@ public abstract class OsdWindowBase : Window
         SensorsData? mainData = null;
         if (_hasLenovoController)
         {
-            mainData = await _controller.GetDataAsync();
+            try
+            {
+                mainData = await _controller.GetDataAsync();
+            }
+            catch (Exception ex)
+            {
+                Log.Instance.Trace($"Failed to read Lenovo sensor data for OSD. Continuing with other sources.", ex);
+            }
         }
 
         if (token.IsCancellationRequested) return;
