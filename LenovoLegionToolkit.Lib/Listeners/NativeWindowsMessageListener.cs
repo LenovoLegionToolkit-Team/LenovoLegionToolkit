@@ -124,6 +124,17 @@ public class NativeWindowsMessageListener : NativeWindow, IListener<NativeWindow
                 var name = devBroadcastDeviceInterface.dbcc_name.AsSpan(length).ToString();
 
                 var state = (uint)m.WParam.ToInt32();
+                var isDisplayDevice = devBroadcastDeviceInterface.dbcc_classguid == PInvoke.GUID_DISPLAY_DEVICE_ARRIVAL;
+                if (isDisplayDevice
+                    && (state is PInvoke.DBT_DEVICEARRIVAL or PInvoke.DBT_DEVICEREMOVECOMPLETE)
+                    && name.Contains("VEN_10DE", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (Log.Instance.IsTraceEnabled)
+                        Log.Instance.Trace($"NVIDIA display device changed. Resetting NVAPI cache. [device={name}, state={state}]");
+                    NVAPI.SetCache(null);
+                    NVAPI.IsInitialized = false;
+                }
+
                 switch (state)
                 {
                     case PInvoke.DBT_DEVICEARRIVAL:
@@ -142,7 +153,7 @@ public class NativeWindowsMessageListener : NativeWindow, IListener<NativeWindow
                         }
                 }
 
-                if (devBroadcastDeviceInterface.dbcc_classguid == PInvoke.GUID_DISPLAY_DEVICE_ARRIVAL)
+                if (isDisplayDevice)
                 {
                     Log.Instance.Trace($"Event received: Display Device Changed");
 
@@ -319,15 +330,6 @@ public class NativeWindowsMessageListener : NativeWindow, IListener<NativeWindow
 
     private void OnDeviceConnected(string name)
     {
-        if (!string.IsNullOrEmpty(name) &&
-            name.Contains("VEN_10DE", StringComparison.OrdinalIgnoreCase))
-        {
-            if (Log.Instance.IsTraceEnabled)
-                Log.Instance.Trace($"NVIDIA GPU device arrival detected. Resetting NVAPI cache. [device={name}]");
-            NVAPI.SetCache(null);
-            NVAPI.IsInitialized = false;
-        }
-
         RaiseChanged(NativeWindowsMessage.DeviceConnected, ConvertDeviceNameToDeviceInstanceId(name));
     }
 

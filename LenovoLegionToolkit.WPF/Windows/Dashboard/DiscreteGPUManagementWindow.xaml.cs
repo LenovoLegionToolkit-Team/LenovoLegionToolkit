@@ -33,6 +33,8 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
     private readonly GPUController _gpuController = IoCContainer.Resolve<GPUController>();
     private readonly ObservableCollection<DiscreteGPUAppViewModel> _apps = new();
     private bool _isInitializing = true;
+    private bool _isRefreshingPStateOptions;
+    private bool _isClosed;
 
     public DiscreteGPUManagementWindow()
     {
@@ -40,7 +42,7 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
 
         _keepDgpuAwakeToggle.IsChecked = _settings.Store.KeepDgpuAwake;
 
-        InitializePStateOptions();
+        InitializePStateOptions([]);
 
         _intervalSlider.Value = _settings.Store.GPUMonitoringInterval / 1000.0;
         _intervalText.Text = string.Format(Resource.Seconds, (int)_intervalSlider.Value);
@@ -60,14 +62,13 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
         _isInitializing = false;
     }
 
-    private void InitializePStateOptions()
+    private void InitializePStateOptions(IReadOnlyList<PerformanceStateId> supportedStates)
     {
         var items = new List<PStateItemViewModel>
         {
             new() { Id = GPUController.AutoPStateId, DisplayName = Resource.DiscreteGPUControl_PStateAuto }
         };
 
-        var supportedStates = _gpuController.GetSupportedPerformanceStates();
         if (supportedStates.Contains(PerformanceStateId.P0_3DPerformance))
         {
             items.Add(new PStateItemViewModel { Id = GPUController.RatedTdpPStateId, DisplayName = Resource.DiscreteGPUControl_PStateRatedTdp });
@@ -78,7 +79,7 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
             items.Add(new PStateItemViewModel { Id = (int)state, DisplayName = $"P{(uint)state}" });
         }
 
-        var previouslySelectedId = (_pStateComboBox.SelectedItem as PStateItemViewModel)?.Id ?? _settings.Store.LockedPStateId;
+        var previouslySelectedId = _settings.Store.LockedPStateId;
 
         _pStateComboBox.ItemsSource = items;
         _pStateComboBox.DisplayMemberPath = nameof(PStateItemViewModel.DisplayName);
@@ -112,25 +113,51 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
         _pinModeComboBox.IsEnabled = id >= 0;
     }
 
-    private void DiscreteGPUManagementWindow_Loaded(object sender, RoutedEventArgs e)
+    private async void DiscreteGPUManagementWindow_Loaded(object sender, RoutedEventArgs e)
     {
         _ = RefreshAppListAsync();
+
+        if (await _gpuController.GetLastKnownStateAsync() is GPUState.Active or GPUState.Inactive or GPUState.MonitorConnected)
+            await RefreshPStateOptionsAsync();
     }
 
-    private void GpuController_Refreshed(object? sender, GPUStatus e)
+    private void GpuController_Refreshed(object? sender, GPUStatus e) => _ = Dispatcher.InvokeAsync(() =>
     {
-        Dispatcher.Invoke(() =>
+        if (_isClosed)
+            return;
+
+        if (e.State is GPUState.Active or GPUState.Inactive or GPUState.MonitorConnected)
+            _ = RefreshPStateOptionsAsync();
+
+        _ = RefreshAppListAsync();
+    });
+
+    private async Task RefreshPStateOptionsAsync()
+    {
+        if (_isClosed || _isRefreshingPStateOptions || _pStateComboBox.ItemsSource is List<PStateItemViewModel> { Count: > 1 })
+            return;
+
+        _isRefreshingPStateOptions = true;
+        try
         {
-            if (_pStateComboBox.ItemsSource is not List<PStateItemViewModel> items || items.Count <= 1)
+            var supported = await Task.Run(_gpuController.GetSupportedPerformanceStates);
+            if (_isClosed || supported.Count == 0)
+                return;
+
+            _isInitializing = true;
+            try
             {
-                var supported = _gpuController.GetSupportedPerformanceStates();
-                if (supported.Count > 0)
-                {
-                    InitializePStateOptions();
-                }
+                InitializePStateOptions(supported);
             }
-            _ = RefreshAppListAsync();
-        });
+            finally
+            {
+                _isInitializing = false;
+            }
+        }
+        finally
+        {
+            _isRefreshingPStateOptions = false;
+        }
     }
 
     private bool _isRefreshing;
@@ -353,6 +380,7 @@ public partial class DiscreteGPUManagementWindow : BaseWindow
 
     protected override void OnClosed(EventArgs e)
     {
+        _isClosed = true;
         _gpuController.Refreshed -= GpuController_Refreshed;
         base.OnClosed(e);
     }

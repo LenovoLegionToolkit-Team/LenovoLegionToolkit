@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -20,6 +22,8 @@ public partial class DiscreteGPUControl
     private readonly ApplicationSettings _settings = IoCContainer.Resolve<ApplicationSettings>();
     private readonly NativeWindowsMessageListener _nativeWindowsMessageListener = IoCContainer.Resolve<NativeWindowsMessageListener>();
 
+    private long _displayDeviceVersion;
+
     public DiscreteGPUControl()
     {
         InitializeComponent();
@@ -37,7 +41,15 @@ public partial class DiscreteGPUControl
         if (!IsVisible || Window.GetWindow(this)?.WindowState == WindowState.Minimized)
             return;
 
-        if (!_gpuController.IsSupported())
+        var version = _displayDeviceVersion;
+        var isSupported = await Task.Run(_gpuController.IsSupported);
+        if (version != _displayDeviceVersion)
+            return;
+
+        if (!IsVisible || Window.GetWindow(this)?.WindowState == WindowState.Minimized)
+            return;
+
+        if (!isSupported)
             throw new InvalidOperationException("Unsupported operation");
 
         _gpuController.Interval = _settings.Store.GPUMonitoringInterval;
@@ -49,6 +61,7 @@ public partial class DiscreteGPUControl
         if (e.Message != NativeWindowsMessage.DisplayDeviceChanged)
             return;
 
+        _displayDeviceVersion++;
         if (Window.GetWindow(this)?.WindowState == WindowState.Minimized)
             return;
 
@@ -67,40 +80,51 @@ public partial class DiscreteGPUControl
             await _gpuController.StopAsync();
     }
 
-    private void GpuController_Refreshed(object? sender, GPUStatus e) => Dispatcher.Invoke(() =>
+    private void GpuController_Refreshed(object? sender, GPUStatus e) => _ = Dispatcher.InvokeAsync(() => UpdateGpuStatus(e));
+
+    private async Task HideIfGpuStillMissingAsync()
+    {
+        var version = _displayDeviceVersion;
+        var isSupported = await Task.Run(_gpuController.IsSupported);
+        if (version == _displayDeviceVersion && IsVisible && !isSupported)
+        {
+            Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void UpdateGpuStatus(GPUStatus e)
     {
         if (!IsVisible)
             return;
 
-        var tooltipStringBuilder = new StringBuilder(Resource.DiscreteGPUControl_PerformanceState);
-        tooltipStringBuilder.AppendLine().Append(" · ").Append(e.PerformanceState ?? Resource.DiscreteGPUControl_PerformanceState_Unknown);
-
-        if (e.State is GPUState.Unknown or GPUState.NvidiaGpuNotFound)
+        if (e.State == GPUState.NvidiaGpuNotFound)
         {
-            _discreteGPUStatusActiveIndicator.Visibility = Visibility.Collapsed;
-            _discreteGPUStatusInactiveIndicator.Visibility = Visibility.Collapsed;
-            _discreteGPUStatusDescription.Text = "-";
-            _gpuInfoButton.ToolTip = null;
-            _gpuInfoButton.IsEnabled = false;
-            Visibility = Visibility.Collapsed;
+            _ = HideIfGpuStillMissingAsync();
             return;
         }
+
+        var tooltipStringBuilder = new StringBuilder(Resource.DiscreteGPUControl_PerformanceState);
+        tooltipStringBuilder.AppendLine().Append(" · ").Append(e.PerformanceState ?? Resource.DiscreteGPUControl_PerformanceState_Unknown);
 
         if (e.State is GPUState.MonitorConnected)
             tooltipStringBuilder.AppendLine().AppendLine().Append(Resource.DiscreteGPUControl_MonitorConnected);
 
-        if (e.State is GPUState.Active or GPUState.MonitorConnected)
+        if (e.State is GPUState.Unknown)
+        {
+            _discreteGPUStatusActiveIndicator.Visibility = Visibility.Collapsed;
+            _discreteGPUStatusInactiveIndicator.Visibility = Visibility.Collapsed;
+            _discreteGPUStatusPoweredOffIndicator.Visibility = Visibility.Collapsed;
+            _discreteGPUStatusDescription.Text = e.PerformanceState ?? "-";
+            _gpuInfoButton.ToolTip = tooltipStringBuilder.ToString();
+            _gpuInfoButton.IsEnabled = false;
+        }
+        else if (e.State is GPUState.Active or GPUState.MonitorConnected)
         {
             var processesStringBuilder = new StringBuilder();
 
             if (e.ProcessCount > 0)
             {
-                processesStringBuilder.Append(Resource.DiscreteGPUControl_Processes);
-                foreach (var p in e.Processes.OrderBy(p => p.ProcessName))
-                {
-                    try { processesStringBuilder.AppendLine().Append(" · ").Append(p.ProcessName); }
-                    catch {  /* Ignore */ }
-                }
+                AppendProcessList(processesStringBuilder, Resource.DiscreteGPUControl_Processes, e.Processes);
             }
             else
             {
@@ -110,10 +134,15 @@ public partial class DiscreteGPUControl
             _discreteGPUStatusActiveIndicator.Visibility = Visibility.Visible;
             _discreteGPUStatusInactiveIndicator.Visibility = Visibility.Collapsed;
             _discreteGPUStatusPoweredOffIndicator.Visibility = Visibility.Collapsed;
-            _discreteGPUStatusDescription.Text = _gpuController.CurrentPerformanceState is { } pState
+            _discreteGPUStatusDescription.Text = e.PerformanceStateId is { } pState
                 ? $"{Resource.Active} (P{(uint)pState})"
                 : Resource.Active;
-            _gpuInfoButton.ToolTip = tooltipStringBuilder.AppendLine().AppendLine().Append(processesStringBuilder).ToString();
+            tooltipStringBuilder.AppendLine().AppendLine().Append(processesStringBuilder);
+            if (!string.IsNullOrEmpty(e.SleepBlockerReason))
+            {
+                tooltipStringBuilder.AppendLine().AppendLine().Append(e.SleepBlockerReason);
+            }
+            _gpuInfoButton.ToolTip = tooltipStringBuilder.ToString();
             _gpuInfoButton.IsEnabled = true;
         }
         else if (e.State is GPUState.PoweredOff)
@@ -122,6 +151,10 @@ public partial class DiscreteGPUControl
             _discreteGPUStatusInactiveIndicator.Visibility = Visibility.Collapsed;
             _discreteGPUStatusPoweredOffIndicator.Visibility = Visibility.Visible;
             _discreteGPUStatusDescription.Text = Resource.PoweredOff;
+            if (!string.IsNullOrEmpty(e.SleepBlockerReason))
+            {
+                tooltipStringBuilder.AppendLine().AppendLine().Append(e.SleepBlockerReason);
+            }
             _gpuInfoButton.ToolTip = tooltipStringBuilder.ToString();
             _gpuInfoButton.IsEnabled = true;
         }
@@ -130,9 +163,15 @@ public partial class DiscreteGPUControl
             _discreteGPUStatusActiveIndicator.Visibility = Visibility.Collapsed;
             _discreteGPUStatusInactiveIndicator.Visibility = Visibility.Visible;
             _discreteGPUStatusPoweredOffIndicator.Visibility = Visibility.Collapsed;
-            _discreteGPUStatusDescription.Text = _gpuController.CurrentPerformanceState is { } pState
+            _discreteGPUStatusDescription.Text = e.PerformanceStateId is { } pState
                 ? $"{Resource.Inactive} (P{(uint)pState})"
                 : Resource.Inactive;
+            if (e.SystemProcesses.Count > 0)
+            {
+                var systemProcessesBuilder = new StringBuilder();
+                AppendProcessList(systemProcessesBuilder, Resource.DiscreteGPUControl_SystemProcesses, e.SystemProcesses);
+                tooltipStringBuilder.AppendLine().AppendLine().Append(systemProcessesBuilder);
+            }
             if (!string.IsNullOrEmpty(e.SleepBlockerReason))
             {
                 tooltipStringBuilder.AppendLine().AppendLine().Append(e.SleepBlockerReason);
@@ -157,7 +196,26 @@ public partial class DiscreteGPUControl
         }
 
         _content.Visibility = Visibility.Visible;
-    });
+    }
+
+    private static void AppendProcessList(StringBuilder sb, string header, IEnumerable<Process> processes)
+    {
+        sb.Append(header);
+
+        var names = processes
+            .Select(p =>
+            {
+                try { return p.ProcessName; }
+                catch { return null; }
+            })
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var name in names)
+        {
+            sb.AppendLine().Append(" · ").Append(name);
+        }
+    }
 
     private void DeactivateGPUButton_Click(object sender, RoutedEventArgs e)
     {

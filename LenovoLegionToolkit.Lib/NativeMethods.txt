@@ -62,6 +62,7 @@ DEV_BROADCAST_HDR
 
 GUID_CONSOLE_DISPLAY_STATE
 GUID_DEVCLASS_BATTERY
+GUID_DEVCLASS_DISPLAY
 GUID_DISPLAY_DEVICE_ARRIVAL
 GUID_DEVINTERFACE_MONITOR
 GUID_LIDSWITCH_STATE_CHANGE
@@ -88,6 +89,7 @@ DEVPKEY_Device_DeviceDesc
 DEVPKEY_Device_InstanceId
 DEVPKEY_Device_BusReportedDeviceDesc
 DEVPKEY_Device_Capabilities
+DEVPKEY_Device_PowerData
 
 CM_DEVCAP
 
@@ -150,6 +152,9 @@ HidD_SetFeature
 HidP_GetCaps
 
 CM_Get_DevNode_Status
+CM_Locate_DevNode
+CM_Get_DevNode_Property
+Windows.Win32.System.Power.CM_POWER_DATA
 
 ChangeServiceConfig
 CloseServiceHandle

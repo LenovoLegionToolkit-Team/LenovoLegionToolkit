@@ -11,6 +11,7 @@ using LenovoLegionToolkit.Lib.Extensions;
 using LenovoLegionToolkit.Lib.Station.Core;
 using LibreHardwareMonitor.Hardware;
 using Newtonsoft.Json;
+using NvAPIWrapper.Native.GPU;
 using Octokit;
 using Windows.Devices.Lights;
 
@@ -499,11 +500,19 @@ public readonly struct GodModePreset
     }
 }
 
-public readonly struct GPUStatus(GPUState state, string? performanceState, List<Process> processes, string? sleepBlockerReason = null)
+public readonly struct GPUStatus(
+    GPUState state,
+    string? performanceState,
+    List<Process> processes,
+    string? sleepBlockerReason = null,
+    List<Process>? systemProcesses = null,
+    PerformanceStateId? performanceStateId = null)
 {
     public GPUState State { get; } = state;
     public string? PerformanceState { get; } = performanceState;
+    public PerformanceStateId? PerformanceStateId { get; } = performanceStateId;
     public List<Process> Processes { get; } = processes;
+    public List<Process> SystemProcesses { get; } = systemProcesses ?? [];
     public string? SleepBlockerReason { get; } = sleepBlockerReason;
     public int ProcessCount => Processes.Count;
 }

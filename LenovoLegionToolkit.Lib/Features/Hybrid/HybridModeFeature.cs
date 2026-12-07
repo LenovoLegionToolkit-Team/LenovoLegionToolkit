@@ -12,7 +12,8 @@ namespace LenovoLegionToolkit.Lib.Features.Hybrid;
 
 public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuModeFeature, DGPUNotify dgpuNotify, BiosHybridModeFeature biosHybridMode) : IFeature<HybridModeState>
 {
-    private readonly CancellationTokenSource _ensureDGPUEjectedIfNeededCancellationTokenSource = new();
+    private readonly Lock _ensureLock = new();
+    private CancellationTokenSource? _ensureDGPUEjectedIfNeededCancellationTokenSource;
     private int _isEnsuringEjected;
 
     private HybridModeState? _lastState;
@@ -104,7 +105,7 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
                 await biosHybridMode.SetSwitchableAsync().ConfigureAwait(false);
         }
 
-        await _ensureDGPUEjectedIfNeededCancellationTokenSource.CancelAsync().ConfigureAwait(false);
+        CancelEnsureDgpuEjected();
 
         var (gSync, igpuMode) = Unpack(state);
 
@@ -185,6 +186,17 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
             return;
         }
 
+        CancellationTokenSource myCts;
+        CancellationToken token;
+        lock (_ensureLock)
+        {
+            var oldCts = _ensureDGPUEjectedIfNeededCancellationTokenSource;
+            myCts = new CancellationTokenSource();
+            _ensureDGPUEjectedIfNeededCancellationTokenSource = myCts;
+            token = myCts.Token;
+            oldCts?.Cancel();
+        }
+
         _ = Task.Run(async () =>
         {
             try
@@ -198,13 +210,7 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
 
                 while (retry <= maxRetries)
                 {
-                    await Task.Delay(delay).ConfigureAwait(false);
-
-                    if (_ensureDGPUEjectedIfNeededCancellationTokenSource.IsCancellationRequested)
-                    {
-                        Log.Instance.Trace($"Cancelled, aborting...");
-                        break;
-                    }
+                    await Task.Delay(delay, token).ConfigureAwait(false);
 
                     var currentMode = await igpuModeFeature.GetStateAsync().ConfigureAwait(false);
 
@@ -236,15 +242,41 @@ public class HybridModeFeature(GSyncFeature gSyncFeature, IGPUModeFeature igpuMo
                     retry++;
                 }
             }
+            catch (OperationCanceledException)
+            {
+                Log.Instance.Trace($"Cancelled, aborting...");
+            }
             catch (Exception ex)
             {
                 Log.Instance.Trace($"Failed to ensure dGPU is ejected", ex);
             }
             finally
             {
-                Interlocked.Exchange(ref _isEnsuringEjected, 0);
+                lock (_ensureLock)
+                {
+                    if (ReferenceEquals(_ensureDGPUEjectedIfNeededCancellationTokenSource, myCts))
+                    {
+                        _ensureDGPUEjectedIfNeededCancellationTokenSource = null;
+                        Interlocked.Exchange(ref _isEnsuringEjected, 0);
+                    }
+                }
+
+                myCts.Dispose();
             }
         });
+    }
+
+    private void CancelEnsureDgpuEjected()
+    {
+        CancellationTokenSource? oldCts;
+        lock (_ensureLock)
+        {
+            oldCts = _ensureDGPUEjectedIfNeededCancellationTokenSource;
+            _ensureDGPUEjectedIfNeededCancellationTokenSource = null;
+            Interlocked.Exchange(ref _isEnsuringEjected, 0);
+        }
+
+        oldCts?.Cancel();
     }
 
     public bool ShouldKeepDGPUAsleep() => Volatile.Read(ref _isEnsuringEjected) != 0;

@@ -427,18 +427,6 @@ internal static class NVAPI
         }
     }
 
-    public static GC6DebugInfoV2? GetGC6DebugInfo(PhysicalGPU gpu)
-    {
-        try
-        {
-            return gpu.GetGC6DebugInfo();
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     private class PhysicalGPUEqualityComparer : IEqualityComparer<PhysicalGPU>
     {
         public static readonly PhysicalGPUEqualityComparer Instance = new();
