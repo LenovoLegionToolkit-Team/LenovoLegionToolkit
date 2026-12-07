@@ -150,6 +150,8 @@ public static partial class Compatibility
         ("Motobook", LegionSeries.Motorola)
     ];
 
+    private static readonly string[] FnLockInversionExceptions = ["82K2"];
+
     private static MachineInformation? _machineInformation;
     private static FakeMachineInformation? _fakeMachineInformation;
 
@@ -641,6 +643,10 @@ public static partial class Compatibility
 
         return LegionSeries.Unknown;
     }
+
+    internal static bool ShouldInvertFnLock(string machineType, LegionSeries series) =>
+        series > LegionSeries.Legion_Legacy && series != LegionSeries.LOQ &&
+        !FnLockInversionExceptions.Contains(machineType, StringComparer.OrdinalIgnoreCase);
 
     private static bool GetHasQuietToPerformanceModeSwitchingBug(BiosVersion? biosVersion)
     {

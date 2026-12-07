@@ -32,7 +32,7 @@ public class FnLockFeature() : AbstractDriverFeature<FnLockState>(Drivers.GetEne
     private static async Task<FnLockState> TranslateStateAsync(FnLockState state)
     {
         var mi = await Compatibility.GetMachineInformationAsync().ConfigureAwait(false);
-        if (mi.LegionSeries <= LegionSeries.Legion_Legacy || mi.LegionSeries == LegionSeries.LOQ)
+        if (!Compatibility.ShouldInvertFnLock(mi.MachineType, mi.LegionSeries))
         {
             return state;
         }
