@@ -599,13 +599,13 @@
     <value>Режим батареї</value>
   </data>
   <data name="BatteryNightChargeAutomationStepControl_Message" xml:space="preserve">
-    <value>Якщо увімкнено, цей пристрій буде заряджатися до 80% при підключенні протягом ночі та закінчить заряджання до 100% до моменту використання пристрою вранці.</value>
+    <value>Якщо увімкнено, цей пристрій буде заряджатися до 80% при підключенні протягом ночі та закінчить заряджання до 100% до моменту використання пристрою зранку.</value>
   </data>
   <data name="BatteryNightChargeAutomationStepControl_Title" xml:space="preserve">
     <value>Заряджання протягом ночі</value>
   </data>
   <data name="BatteryNightChargeModeControl_Message" xml:space="preserve">
-    <value>Якщо увімкнено, цей пристрій буде заряджатися до 80% при підключенні протягом ночі та закінчить заряджання до 100% до моменту використання пристрою вранці.</value>
+    <value>Якщо увімкнено, цей пристрій буде заряджатися до 80% при підключенні протягом ночі та закінчить заряджання до 100% до моменту використання пристрою зранку.</value>
   </data>
   <data name="BatteryNightChargeModeControl_Title" xml:space="preserve">
     <value>Заряджання протягом ночі</value>
@@ -831,8 +831,8 @@
     <value>Режим роботи ГП</value>
   </data>
   <data name="ComboBoxHybridModeControl_Message" xml:space="preserve">
-    <value>Оберіть роботи графічного процесора залежно від використання комп'ютера та умов живлення.
-Перемикання режимів може вимагати перезавантаження.</value>
+    <value>Оберіть режим роботи графічного процесора залежно від сценарію використання комп'ютера та живлення.
+Перемикання режимів може потребувати перезавантаження.</value>
   </data>
   <data name="ComboBoxHybridModeControl_RestartRequired_Message" xml:space="preserve">
     <value>Зміна на {0} потребує перезавантаження. Бажаєте перезавантажитися зараз?</value>
@@ -1311,7 +1311,7 @@
     <value>Застосувати специфічний шаблон налаштовуваного режиму.</value>
   </data>
   <data name="GodModePresetAutomationStepControl_Title" xml:space="preserve">
-    <value>Пресет користувальницького режиму</value>
+    <value>Пресет користувацького режиму</value>
   </data>
   <data name="GodModeSettingsWindow_ActivePreset_Title" xml:space="preserve">
     <value>Активувати пресет</value>
@@ -1502,7 +1502,7 @@
     <value>Користувацький режим налаштувань не застосується належним чином, коли запущено Legion Space або його служби.</value>
   </data>
   <data name="GodModeSettingsWindow_LegionZoneWarning_Title" xml:space="preserve">
-    <value>Налаштування користувальницького режиму не буде застосовано правильно, коли запущено Legion Zone або його служби.</value>
+    <value>Налаштування користувацького режиму не буде застосовано правильно, коли запущено Legion Zone або його служби.</value>
   </data>
   <data name="GodModeSettingsWindow_PartialSupport_Message" xml:space="preserve">
     <value>Ваш пристрій може не підтримувати повний набір функцій користувацького режиму.</value>
@@ -1520,7 +1520,7 @@
     <value>Множник PBO</value>
   </data>
   <data name="GodModeSettingsWindow_Title" xml:space="preserve">
-    <value>Користувальницькі режими налаштувань</value>
+    <value>Налаштування користувацького режиму</value>
   </data>
   <data name="GodModeSettingsWindow_Toggle_CoreCurve_Message" xml:space="preserve">
     <value>Увімкнути / Вимкнути регулювання основної кривої.</value>
@@ -1538,7 +1538,7 @@
     <value>Неправильні налаштування можуть призвести до нестабільності системи, збоїв або неможливості завантаження.</value>
   </data>
   <data name="GodModeSettingsWindow_VantageWarning_Title" xml:space="preserve">
-    <value>Налаштування користувальницького режиму не застосовуватимуться правильно, коли запущено Lenovo Vantage або його служби.</value>
+    <value>Налаштування користувацького режиму не застосовуватимуться правильно, коли запущено Lenovo Vantage або його служби.</value>
   </data>
   <data name="GPU" xml:space="preserve">
     <value>ГП</value>
@@ -1611,13 +1611,13 @@
     <value>Інформація</value>
   </data>
   <data name="InstantBootAutomationStepControl_Message" xml:space="preserve">
-    <value>Увімкнути ноутбук, коли зарядний пристрій приєднано.</value>
+    <value>Увімкнути ноутбук, коли зарядний пристрій під'єднано.</value>
   </data>
   <data name="InstantBootAutomationStepControl_Title" xml:space="preserve">
     <value>Миттєве ввімкнення</value>
   </data>
   <data name="InstantBootControl_Message" xml:space="preserve">
-    <value>Увімкнути ноутбук, коли зарядний пристрій приєднано.</value>
+    <value>Увімкнути ноутбук, коли зарядний пристрій під'єднано.</value>
   </data>
   <data name="InstantBootControl_Title" xml:space="preserve">
     <value>Миттєве ввімкнення</value>
@@ -2356,7 +2356,7 @@
     <value>Utilization</value>
   </data>
   <data name="Osd_PCoreClock" xml:space="preserve">
-    <value>Частота П-ядра</value>
+    <value>Частота P-ядра</value>
   </data>
   <data name="Osd_Style_Bar" xml:space="preserve">
     <value>Бар</value>
@@ -2918,10 +2918,10 @@
     <value>Вентилятор</value>
   </data>
   <data name="SensorsControl_GpuCoreTemperature_Title" xml:space="preserve">
-    <value>Система ядра</value>
+    <value>Темп. ядра</value>
   </data>
   <data name="SensorsControl_GpuMemoryTemperature_Title" xml:space="preserve">
-    <value>VRAM Temperature</value>
+    <value>Темп. VRAM</value>
   </data>
   <data name="SensorsControl_GpuVramUtilization_Title" xml:space="preserve">
     <value>Використання відеопам'яті</value>
