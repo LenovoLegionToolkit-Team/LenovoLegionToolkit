@@ -128,7 +128,7 @@ public partial class GodModeSettingsWindow
         _legionZoneRunningWarningInfoBar.IsOpen = statuses.LegionZone == SoftwareStatus.Enabled;
     }
 
-    private async Task<SoftwareStatuses?> ApplyAsync()
+    private async Task<(SoftwareStatuses? Software, bool ShouldClose, (string Title, string Message)? Warning)> ApplyAsync()
     {
         try
         {
@@ -147,6 +147,9 @@ public partial class GodModeSettingsWindow
                 _ => preset.FanTableInfo
             };
 
+            var maxValueOffset = preset.MaxValueOffset is not null ? (int?)_maxValueOffsetNumberBox.Value : null;
+            var minValueOffset = preset.MinValueOffset is not null ? (int?)_minValueOffsetNumberBox.Value : null;
+
             var newPreset = new GodModePreset
             {
                 Name = preset.Name,
@@ -160,12 +163,12 @@ public partial class GodModeSettingsWindow
                 GPUPowerBoost = preset.GPUPowerBoost?.WithValue(_gpuPowerBoostControl.Value),
                 GPUConfigurableTGP = preset.GPUConfigurableTGP?.WithValue(_gpuConfigurableTGPControl.Value),
                 GPUTemperatureLimit = preset.GPUTemperatureLimit?.WithValue(_gpuTemperatureLimitControl.Value),
-                GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline = preset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline?.WithValue(_gpuTotalProcessingPowerTargetOnAcOffsetFromBaselineControl.Value),
+                GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline = CreateUpdatedPowerTargetStepperValue(preset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline, maxValueOffset),
                 GPUTotalProcessingPowerTargetOnAcOffsetFromBaselineNVAPI = preset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaselineNVAPI?.WithValue(_pcfGpuTotalProcessingPowerTargetOnAcOffsetFromBaselineControl.Value),
                 GPUToCPUDynamicBoost = preset.GPUToCPUDynamicBoost?.WithValue(_gpuToCpuDynamicBoostControl.Value),
                 FanFullSpeed = preset.FanFullSpeed is not null ? _fanFullSpeedToggle.IsChecked : null,
-                MaxValueOffset = preset.MaxValueOffset is not null ? (int?)_maxValueOffsetNumberBox.Value : null,
-                MinValueOffset = preset.MinValueOffset is not null ? (int?)_minValueOffsetNumberBox.Value : null,
+                MaxValueOffset = maxValueOffset,
+                MinValueOffset = minValueOffset,
                 PrecisionBoostOverdriveScaler = preset.PrecisionBoostOverdriveScaler?.WithValue(_cpuPrecisionBoostOverdriveScaler.Value),
                 PrecisionBoostOverdriveBoostFrequency = preset.PrecisionBoostOverdriveBoostFrequency?.WithValue(_cpuPrecisionBoostOverdriveBoostFrequency.Value),
                 AllCoreCurveOptimizer = preset.AllCoreCurveOptimizer?.WithValue(_cpuAllCoreCurveOptimizer.Value),
@@ -186,12 +189,12 @@ public partial class GodModeSettingsWindow
                 Presets = newPresets.AsReadOnlyDictionary(),
             };
 
-            var result = await Task.Run(() => ApplySettingsAsync(newState));
-            UpdateSoftwareWarnings(result.Software);
+            var (result, software) = await Task.Run(() => ApplySettingsAsync(newState));
+            UpdateSoftwareWarnings(software);
 
-            if (!result.Applied)
+            if (result == GodModeApplyResult.SoftwareConflict)
             {
-                return null;
+                return (null, false, null);
             }
 
             if (_fnqTabItem.Visibility == Visibility.Visible)
@@ -199,17 +202,44 @@ public partial class GodModeSettingsWindow
                 await _fnqLoopControl.SaveAsync();
             }
 
-            return result.Software;
+            if (result == GodModeApplyResult.GpuPowerTargetNotApplied)
+            {
+                return (software, false, (Resource.GodModeSettingsWindow_GpuPowerTargetNotApplied_Title, Resource.GodModeSettingsWindow_GpuPowerTargetNotApplied_Message));
+            }
+
+            return (software, true, null);
         }
         catch (Exception ex)
         {
             Log.Instance.Trace($"Couldn't apply settings", ex);
-            await _snackBar.ShowAsync(Resource.GodModeSettingsWindow_Error_Apply_Title, ex.Message);
-            return null;
+            return (null, false, (Resource.GodModeSettingsWindow_Error_Apply_Title, ex.Message));
         }
     }
 
-    private async Task<(bool Applied, SoftwareStatuses Software)> ApplySettingsAsync(GodModeState state)
+    private StepperValue? CreateUpdatedPowerTargetStepperValue(StepperValue? existing, int? maxValueOffset)
+    {
+        if (existing is not { } target)
+            return null;
+
+        var value = _gpuTotalProcessingPowerTargetOnAcOffsetFromBaselineControl.Value;
+
+        if (target.Steps.Length > 0)
+            return target.WithValue(value);
+
+        var extendedMax = _godModeController.GetExtendedPowerTargetMaximum(maxValueOffset, target.Value);
+        if (extendedMax.HasValue)
+        {
+            var clamped = Math.Clamp(value, target.Min, extendedMax.Value);
+            return new StepperValue(clamped, target.Min, extendedMax.Value, target.Step, target.Steps, target.DefaultValue);
+        }
+
+        if (value > byte.MaxValue)
+            value = target.DefaultValue ?? Math.Clamp(value, target.Min, byte.MaxValue);
+
+        return target.WithValue(value);
+    }
+
+    private async Task<(GodModeApplyResult Result, SoftwareStatuses Software)> ApplySettingsAsync(GodModeState state)
     {
         var mi = await Compatibility.GetMachineInformationAsync().ConfigureAwait(false);
         if (mi.Properties.GodModePlatform != GodModePlatform.NonGaming &&
@@ -250,9 +280,7 @@ public partial class GodModeSettingsWindow
             _gpuConfigurableTGPControl.Set(preset.GPUConfigurableTGP);
             _gpuTemperatureLimitControl.Set(preset.GPUTemperatureLimit);
             _gpuTotalProcessingPowerTargetOnAcOffsetFromBaselineControl.MaximumValue =
-                _godModeController.IsPcfAvailable() && (preset.MaxValueOffset ?? 0) >= _maxValueOffsetNumberBox.Maximum
-                    ? GodModePlatformConfiguration.MaxPowerTargetOffset
-                    : null;
+                _godModeController.GetExtendedPowerTargetMaximum(preset.MaxValueOffset, preset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline?.Value);
             _gpuTotalProcessingPowerTargetOnAcOffsetFromBaselineControl.Set(preset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaseline);
             _pcfGpuTotalProcessingPowerTargetOnAcOffsetFromBaselineControl.MaximumValue = GodModePlatformConfiguration.MaxPowerTargetOffset;
             _pcfGpuTotalProcessingPowerTargetOnAcOffsetFromBaselineControl.Set(preset.GPUTotalProcessingPowerTargetOnAcOffsetFromBaselineNVAPI);
@@ -583,16 +611,19 @@ public partial class GodModeSettingsWindow
         }
 
         SetSavingState(true);
+        (string Title, string Message)? warning = null;
 
         try
         {
-            var softwareStatuses = await ApplyAsync();
+            var (softwareStatuses, shouldClose, applyWarning) = await ApplyAsync();
+            warning = applyWarning;
+
             if (softwareStatuses is null)
             {
                 return;
             }
 
-            if (closeAfterSave)
+            if (closeAfterSave && shouldClose)
             {
                 Close();
             }
@@ -604,6 +635,11 @@ public partial class GodModeSettingsWindow
         finally
         {
             SetSavingState(false);
+        }
+
+        if (warning is { } snackbarWarning)
+        {
+            _ = _snackBar.ShowAsync(snackbarWarning.Title, snackbarWarning.Message);
         }
     }
 

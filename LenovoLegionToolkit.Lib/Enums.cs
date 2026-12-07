@@ -212,6 +212,13 @@ public enum FnLockState
     On
 }
 
+public enum GodModeApplyResult
+{
+    Applied,
+    SoftwareConflict,
+    GpuPowerTargetNotApplied
+}
+
 public enum GodModePlatform
 {
     LegacyLegion,
@@ -548,6 +555,14 @@ public enum NotificationType
     ITSModeCool,
     ITSModePerformance,
     ITSModeGeek
+}
+
+public enum NvidiaGpuKernelPowerState
+{
+    Unknown,
+    NotPresent,
+    Active,
+    LowPower
 }
 
 public enum OneLevelWhiteKeyboardBacklightState
