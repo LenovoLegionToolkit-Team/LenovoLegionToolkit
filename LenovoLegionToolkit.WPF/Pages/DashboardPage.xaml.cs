@@ -27,7 +27,7 @@ public partial class DashboardPage
     private readonly HardwareSensorSettings _hardwareSensorSettings = IoCContainer.Resolve<HardwareSensorSettings>();
 
     private readonly List<DashboardGroupControl> _dashboardGroupControls = [];
-    private FrameworkElement sensorControl = null!;
+    private FrameworkElement? sensorControl;
 
     public DashboardPage()
     {
@@ -51,9 +51,13 @@ public partial class DashboardPage
         if (sensorControl != null)
         {
             _panel.Children.Remove(sensorControl);
+            sensorControl = null;
         }
 
-        if (!_settings.Store.EnableHardwareSensors || !_settings.Store.UseNewSensorDashboard)
+        if (!_settings.Store.EnableHardwareSensors)
+            return;
+
+        if (!_settings.Store.UseNewSensorDashboard)
         {
             sensorControl = new SensorsControl();
         }
