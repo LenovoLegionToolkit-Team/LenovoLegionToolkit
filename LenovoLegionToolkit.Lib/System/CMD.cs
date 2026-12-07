@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,11 +9,17 @@ namespace LenovoLegionToolkit.Lib.System;
 
 public static class CMD
 {
-    public static async Task<(int, string)> RunAsync(string file, string arguments, bool createNoWindow = true, bool waitForExit = true, Dictionary<string, string?>? environment = null, CancellationToken token = default)
+    public static async Task<(int, string)> RunAsync(string file,
+        string arguments,
+        bool createNoWindow = true,
+        bool waitForExit = true,
+        Dictionary<string, string?>? environment = null,
+        CancellationToken token = default,
+        TimeSpan? timeout = null)
     {
         Log.Instance.Trace($"Running... [file={file}, argument={arguments}, createNoWindow={createNoWindow}, waitForExit={waitForExit}, environment=[{(environment is null ? string.Empty : string.Join(",", environment))}]");
 
-        var cmd = new Process();
+        using var cmd = new Process();
         cmd.StartInfo.UseShellExecute = false;
         cmd.StartInfo.CreateNoWindow = createNoWindow;
         cmd.StartInfo.RedirectStandardOutput = createNoWindow;
@@ -37,13 +44,75 @@ public static class CMD
             return (-1, string.Empty);
         }
 
-        await cmd.WaitForExitAsync(token).ConfigureAwait(false);
+        using var timeoutCts = timeout is { } t && t > TimeSpan.Zero
+            ? new CancellationTokenSource(t)
+            : null;
+        using var linkedCts = timeoutCts is null
+            ? null
+            : CancellationTokenSource.CreateLinkedTokenSource(token, timeoutCts.Token);
+
+        var ct = linkedCts?.Token ?? token;
+
+        // Drain output while the process is running. Otherwise a process writing
+        // more than the pipe buffer would block forever waiting for us to read.
+        var outputTask = createNoWindow ? cmd.StandardOutput.ReadToEndAsync() : Task.FromResult(string.Empty);
+        var errorTask = createNoWindow ? cmd.StandardError.ReadToEndAsync() : Task.FromResult(string.Empty);
+
+        try
+        {
+            await cmd.WaitForExitAsync(ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            TryKill(cmd);
+            await DrainAsync(outputTask, errorTask).ConfigureAwait(false);
+
+            if (timeoutCts?.IsCancellationRequested == true && !token.IsCancellationRequested)
+            {
+                Log.Instance.Trace($"Timed out, process killed. [file={file}, argument={arguments}, timeout={timeout}]");
+
+                throw new TimeoutException($"Process did not exit within {timeout}. [file={file}]");
+            }
+
+            throw;
+        }
 
         var exitCode = cmd.ExitCode;
-        var output = createNoWindow ? await cmd.StandardOutput.ReadToEndAsync(token).ConfigureAwait(false) : string.Empty;
+        var output = await outputTask.ConfigureAwait(false);
+        var error = await errorTask.ConfigureAwait(false);
+
+        if (!string.IsNullOrWhiteSpace(error))
+            Log.Instance.Trace($"Process wrote to stderr. [file={file}, argument={arguments}, error={error.TrimEnd()}]");
 
         Log.Instance.Trace($"Ran [file={file}, argument={arguments}, createNoWindow={createNoWindow}, waitForExit={waitForExit}, exitCode={exitCode} output={output}]");
 
         return (exitCode, output);
+    }
+
+    private static void TryKill(Process process)
+    {
+        try
+        {
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"Failed to kill process.", ex);
+        }
+    }
+
+    private static async Task DrainAsync(params Task<string>[] tasks)
+    {
+        try
+        {
+            // Do not let a misbehaving child process keep the automation
+            // pipeline blocked after the process tree has been killed.
+            await Task.WhenAll(tasks).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Ignore, the process was killed.
+        }
     }
 }

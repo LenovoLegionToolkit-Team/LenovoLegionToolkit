@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using LenovoLegionToolkit.Lib.Automation.Steps;
 using LenovoLegionToolkit.WPF.Resources;
 using Wpf.Ui.Common;
+using NumberBox = Wpf.Ui.Controls.NumberBox;
 using TextBox = Wpf.Ui.Controls.TextBox;
 
 namespace LenovoLegionToolkit.WPF.Controls.Automation.Steps;
@@ -43,6 +44,33 @@ public class RunAutomationStepControl : AbstractAutomationStepControl<RunAutomat
         ToolTip = Resource.RunAutomationStepControl_ProcessCheckInstance_Description
     };
 
+    private readonly NumberBox _timeoutSeconds = new()
+    {
+        Width = 150,
+        ClearButtonEnabled = false,
+        MaxDecimalPlaces = 0,
+        Minimum = 0,
+        Maximum = 3600,
+        SmallChange = 10,
+        LargeChange = 60,
+        ToolTip = Resource.RunAutomationStepControl_Timeout_Description,
+        IsEnabled = false,
+    };
+
+    private readonly TextBlock _timeoutLabel = new()
+    {
+        Text = Resource.RunAutomationStepControl_Timeout,
+        VerticalAlignment = VerticalAlignment.Center,
+        Margin = new(0, 0, 8, 0),
+        IsEnabled = false,
+    };
+
+    private readonly StackPanel _timeoutStackPanel = new()
+    {
+        Orientation = Orientation.Horizontal,
+        Margin = new(0, 0, 0, 8),
+    };
+
     private readonly StackPanel _stackPanel = new();
 
     public RunAutomationStepControl(RunAutomationStep step) : base(step)
@@ -58,6 +86,7 @@ public class RunAutomationStepControl : AbstractAutomationStepControl<RunAutomat
         AutomationProperties.SetName(_checkBoxProcessRunSilently, Resource.RunAutomationStepControl_ProcessRunSilently);
         AutomationProperties.SetName(_checkBoxProcessWaitUntilFinished, Resource.RunAutomationStepControl_ProcessWaitUntilFinished);
         AutomationProperties.SetName(_checkBoxProcessCheckInstance, Resource.RunAutomationStepControl_ProcessCheckInstance);
+        AutomationProperties.SetName(_timeoutSeconds, Resource.RunAutomationStepControl_Timeout);
 
         SizeChanged += RunAutomationStepControl_SizeChanged;
     }
@@ -74,11 +103,16 @@ public class RunAutomationStepControl : AbstractAutomationStepControl<RunAutomat
 
     public override IAutomationStep CreateAutomationStep()
     {
+        var timeoutSeconds = (int?)_timeoutSeconds.Value;
+        if (timeoutSeconds <= 0)
+            timeoutSeconds = null;
+
         return new RunAutomationStep(_scriptPath.Text,
             _scriptArguments.Text,
             _checkBoxProcessRunSilently.IsChecked ?? true,
             _checkBoxProcessWaitUntilFinished.IsChecked ?? true,
-            _checkBoxProcessCheckInstance.IsChecked ?? true);
+            _checkBoxProcessCheckInstance.IsChecked ?? true,
+            timeoutSeconds);
     }
 
     protected override UIElement GetCustomControl()
@@ -102,6 +136,8 @@ public class RunAutomationStepControl : AbstractAutomationStepControl<RunAutomat
         {
             if (_checkBoxProcessWaitUntilFinished.IsChecked != AutomationStep.WaitUntilFinished)
                 RaiseChanged();
+
+            UpdateTimeoutState();
         };
         _checkBoxProcessRunSilently.Unchecked += (_, _) =>
         {
@@ -112,6 +148,8 @@ public class RunAutomationStepControl : AbstractAutomationStepControl<RunAutomat
         {
             if (_checkBoxProcessWaitUntilFinished.IsChecked != AutomationStep.WaitUntilFinished)
                 RaiseChanged();
+
+            UpdateTimeoutState();
         };
         _checkBoxProcessCheckInstance.Checked += (_, _) =>
         {
@@ -123,12 +161,21 @@ public class RunAutomationStepControl : AbstractAutomationStepControl<RunAutomat
             if (_checkBoxProcessCheckInstance.IsChecked != AutomationStep.CheckInstance)
                 RaiseChanged();
         };
+        _timeoutSeconds.TextChanged += (_, _) =>
+        {
+            if (((int?)_timeoutSeconds.Value ?? 0) != (AutomationStep.TimeoutSeconds ?? 0))
+                RaiseChanged();
+        };
+
+        _timeoutStackPanel.Children.Add(_timeoutLabel);
+        _timeoutStackPanel.Children.Add(_timeoutSeconds);
 
         _stackPanel.Children.Add(_scriptPath);
         _stackPanel.Children.Add(_scriptArguments);
         _stackPanel.Children.Add(_checkBoxProcessRunSilently);
         _stackPanel.Children.Add(_checkBoxProcessWaitUntilFinished);
         _stackPanel.Children.Add(_checkBoxProcessCheckInstance);
+        _stackPanel.Children.Add(_timeoutStackPanel);
 
         return _stackPanel;
     }
@@ -142,6 +189,17 @@ public class RunAutomationStepControl : AbstractAutomationStepControl<RunAutomat
         _checkBoxProcessRunSilently.IsChecked = AutomationStep.RunSilently;
         _checkBoxProcessWaitUntilFinished.IsChecked = AutomationStep.WaitUntilFinished;
         _checkBoxProcessCheckInstance.IsChecked = AutomationStep.CheckInstance;
+        _timeoutSeconds.Value = AutomationStep.TimeoutSeconds ?? 0;
+
+        UpdateTimeoutState();
+
         return Task.CompletedTask;
+    }
+
+    private void UpdateTimeoutState()
+    {
+        var isEnabled = _checkBoxProcessWaitUntilFinished.IsChecked == true;
+        _timeoutLabel.IsEnabled = isEnabled;
+        _timeoutSeconds.IsEnabled = isEnabled;
     }
 }

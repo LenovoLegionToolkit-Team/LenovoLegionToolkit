@@ -136,6 +136,11 @@ public class AutomationProcessor(
     {
         Log.Instance.Trace($"Pipeline run now pending...");
 
+        // Cancel before acquiring the lock, otherwise a stuck pipeline
+        // would block this call forever and could never be interrupted.
+        if (_cts is not null)
+            await _cts.CancelAsync().ConfigureAwait(false);
+
         using (await _runLock.LockAsync().ConfigureAwait(false))
         {
             Log.Instance.Trace($"Pipeline run starting...");
@@ -183,12 +188,14 @@ public class AutomationProcessor(
     {
         Log.Instance.Trace($"Run pending...");
 
+        // Cancel before acquiring the lock, otherwise a stuck pipeline
+        // would block new events forever and could never be interrupted.
+        if (_cts is not null)
+            await _cts.CancelAsync().ConfigureAwait(false);
+
         using (await _runLock.LockAsync().ConfigureAwait(false))
         {
             Log.Instance.Trace($"Run starting...");
-
-            if (_cts is not null)
-                await _cts.CancelAsync().ConfigureAwait(false);
 
             if (!IsEnabled)
                 return;

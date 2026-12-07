@@ -7956,7 +7956,25 @@ namespace LenovoLegionToolkit.WPF.Resources {
                 return ResourceManager.GetString("RunAutomationStepControl_ProcessWaitUntilFinished_Description", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Timeout (seconds).
+        /// </summary>
+        public static string RunAutomationStepControl_Timeout {
+            get {
+                return ResourceManager.GetString("RunAutomationStepControl_Timeout", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Maximum time to wait for the process to finish. Set to 0 for no limit..
+        /// </summary>
+        public static string RunAutomationStepControl_Timeout_Description {
+            get {
+                return ResourceManager.GetString("RunAutomationStepControl_Timeout_Description", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Run.
         /// </summary>

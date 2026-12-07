@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,7 +9,7 @@ using Newtonsoft.Json;
 namespace LenovoLegionToolkit.Lib.Automation.Steps;
 
 [method: JsonConstructor]
-public class RunAutomationStep(string? scriptPath, string? scriptArguments, bool? runSilently, bool? waitUntilFinished, bool? checkInstance)
+public class RunAutomationStep(string? scriptPath, string? scriptArguments, bool? runSilently, bool? waitUntilFinished, bool? checkInstance, int? timeoutSeconds = null)
     : IAutomationStep
 {
     public string? ScriptPath { get; } = scriptPath;
@@ -20,6 +21,8 @@ public class RunAutomationStep(string? scriptPath, string? scriptArguments, bool
     public bool WaitUntilFinished { get; } = waitUntilFinished ?? false;
 
     public bool CheckInstance { get; } = checkInstance ?? false;
+
+    public int? TimeoutSeconds { get; } = timeoutSeconds;
 
     public Task<bool> IsSupportedAsync() => Task.FromResult(true);
 
@@ -37,14 +40,17 @@ public class RunAutomationStep(string? scriptPath, string? scriptArguments, bool
             }
         }
 
+        var timeout = TimeoutSeconds is > 0 ? TimeSpan.FromSeconds(TimeoutSeconds.Value) : (TimeSpan?)null;
+
         var (_, output) = await CMD.RunAsync(ScriptPath,
             ScriptArguments ?? string.Empty,
             RunSilently,
             WaitUntilFinished,
             environment.Dictionary,
-            token).ConfigureAwait(false);
+            token,
+            timeout).ConfigureAwait(false);
         context.LastRunOutput = output.TrimEnd();
     }
 
-    IAutomationStep IAutomationStep.DeepCopy() => new RunAutomationStep(ScriptPath, ScriptArguments, RunSilently, WaitUntilFinished, CheckInstance);
+    IAutomationStep IAutomationStep.DeepCopy() => new RunAutomationStep(ScriptPath, ScriptArguments, RunSilently, WaitUntilFinished, CheckInstance, TimeoutSeconds);
 }
