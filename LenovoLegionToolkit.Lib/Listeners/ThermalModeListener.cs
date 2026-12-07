@@ -59,6 +59,10 @@ public class ThermalModeListener(
 
         Log.Instance.Trace($"ThermalModeListener mapping: ThermalMode={state} -> PowerMode={powerModeState}");
 
+        var mi = await Compatibility.GetMachineInformationAsync().ConfigureAwait(false);
+        if (!Compatibility.IsLegion(mi.LegionSeries))
+            PowerModeNotificationPublisher.Publish(powerModeState);
+
         await windowsPowerModeController.SetPowerModeAsync(powerModeState, skipThrottle: true).ConfigureAwait(false);
         await windowsPowerPlanController.SetPowerPlanAsync(powerModeState, skipThrottle: true).ConfigureAwait(false);
     }

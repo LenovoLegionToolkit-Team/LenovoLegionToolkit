@@ -4,9 +4,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using LenovoLegionToolkit.Lib.Controllers;
 using LenovoLegionToolkit.Lib.Controllers.GodMode;
-using LenovoLegionToolkit.Lib.Extensions;
-using LenovoLegionToolkit.Lib.Messaging;
-using LenovoLegionToolkit.Lib.Messaging.Messages;
 using LenovoLegionToolkit.Lib.Overclocking.Amd;
 using LenovoLegionToolkit.Lib.System.Management;
 using LenovoLegionToolkit.Lib.Utils;
@@ -67,7 +64,7 @@ public class PowerModeListener(
 
             if (showNotification)
             {
-                PublishNotification(value);
+                PowerModeNotificationPublisher.Publish(value);
             }
 
             await ChangeDependenciesAsync(value, applyGodModePreset).ConfigureAwait(false);
@@ -141,27 +138,5 @@ public class PowerModeListener(
         }
 
         Log.Instance.Trace($"ChangeDependenciesAsync total [elapsed={sw.ElapsedMilliseconds}ms]");
-    }
-
-    private static void PublishNotification(PowerModeState value)
-    {
-        switch (value)
-        {
-            case PowerModeState.Quiet:
-                MessagingCenter.Publish(new NotificationMessage(NotificationType.PowerModeQuiet, value.GetDisplayName()));
-                break;
-            case PowerModeState.Balance:
-                MessagingCenter.Publish(new NotificationMessage(NotificationType.PowerModeBalance, value.GetDisplayName()));
-                break;
-            case PowerModeState.Performance:
-                MessagingCenter.Publish(new NotificationMessage(NotificationType.PowerModePerformance, value.GetDisplayName()));
-                break;
-            case PowerModeState.Extreme:
-                MessagingCenter.Publish(new NotificationMessage(NotificationType.PowerModeExtreme, value.GetDisplayName()));
-                break;
-            case PowerModeState.GodMode:
-                MessagingCenter.Publish(new NotificationMessage(NotificationType.PowerModeGodMode, value.GetDisplayName()));
-                break;
-        }
     }
 }
