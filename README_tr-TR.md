@@ -10,7 +10,7 @@
   [![Dev](https://img.shields.io/github/actions/workflow/status/LenovoLegionToolkit-Team/LenovoLegionToolkit/dev-release.yml?branch=dev&logo=github&logoColor=white&label=geli%C5%9Ftirici)](https://github.com/LenovoLegionToolkit-Team/LenovoLegionToolkit/actions/workflows/dev-release.yml)
   <br>
   [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D6?logo=windows&logoColor=white)](https://github.com/LenovoLegionToolkit-Team/LenovoLegionToolkit)
-  [![Target](https://img.shields.io/badge/.NET-9.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
+  [![Target](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet&logoColor=white)](https://dotnet.microsoft.com/)
   [![Architecture](https://img.shields.io/badge/Mimari-x64-informational?logo=intel&logoColor=white)](https://github.com/LenovoLegionToolkit-Team/LenovoLegionToolkit)
   [![License](https://img.shields.io/github/license/LenovoLegionToolkit-Team/LenovoLegionToolkit?color=informational&logo=open-source-initiative&logoColor=white&label=lisans)](LICENSE)
   <br>
@@ -130,23 +130,23 @@ LLT'yi temiz bir Windows kurulumu üzerine yüklediyseniz gerekli sürücülerin
 #### .NET ile ilgili sorunlar mı var?
 
 Herhangi bir nedenle LLT yükleyicisi .NET'i düzgün kuramadıysa:
-1. https://dotnet.microsoft.com/en-us/download/dotnet/9.0 adresine gidin
+1. https://dotnet.microsoft.com/en-us/download/dotnet/10.0 adresine gidin
 2. ".NET Desktop Runtime" bölümünü bulun
 3. x64 Windows yükleyicisini indirin
 4. Yükleyiciyi çalıştırın
 
 > [!NOTE]
-> LLT'yi Scoop üzerinden kurduysanız .NET 9 bağımlılık olarak otomatik kurulmuş olmalıdır. Herhangi bir sorun çıkarsa tüm paketleri güncellemek için önce `scoop update`, ardından `scoop update *` komutunu kullanın ve `--force` argümanıyla LLT'yi yeniden kurmayı deneyin.
+> LLT'yi Scoop üzerinden kurduysanız .NET 10 bağımlılık olarak otomatik kurulmuş olmalıdır. Herhangi bir sorun çıkarsa tüm paketleri güncellemek için önce `scoop update`, ardından `scoop update *` komutunu kullanın ve `--force` argümanıyla LLT'yi yeniden kurmayı deneyin.
 
 Bu adımları izledikten sonra Terminal'i açıp `dotnet --info` yazabilirsiniz. Çıktıda `.NET runtimes installed` bölümüne bakın, bu bölümde şuna benzer satırlar görmelisiniz:
 
-`Microsoft.NETCore.App 9.0.0 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]`
+`Microsoft.NETCore.App 10.0.0 [C:\Program Files\dotnet\shared\Microsoft.NETCore.App]`
 
 ve
 
-`Microsoft.WindowsDesktop.App 9.0.0 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]`
+`Microsoft.WindowsDesktop.App 10.0.0 [C:\Program Files\dotnet\shared\Microsoft.WindowsDesktop.App]`
 
-Tam sürüm numarası farklı olabilir ancak `9.x.x` olduğu sürece sorun yoktur. Bu adımlardan sonra LLT başlangıçta hâlâ .NET'in bulunamadığına dair bir hata gösteriyorsa sorun LLT'de değil makinenizdedir.
+Tam sürüm numarası farklı olabilir ancak `10.x.x` olduğu sürece sorun yoktur. Bu adımlardan sonra LLT başlangıçta hâlâ .NET'in bulunamadığına dair bir hata gösteriyorsa sorun LLT'de değil makinenizdedir.
 
 #### Test etmeye yardımcı olmak ister misiniz?
 
