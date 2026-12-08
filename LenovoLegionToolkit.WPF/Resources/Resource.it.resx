@@ -1023,6 +1023,9 @@ Cambiare questa impostazione richiede il riavvio.</value>
   <data name="DiscreteGPUControl_Processes" xml:space="preserve">
     <value>Processi</value>
   </data>
+  <data name="DiscreteGPUControl_SystemProcesses" xml:space="preserve">
+    <value>System processes</value>
+  </data>
   <data name="DiscreteGPUControl_PStateApplyFailedMessage" xml:space="preserve">
     <value>The discrete GPU did not accept the selected performance state.</value>
   </data>
@@ -1486,6 +1489,12 @@ Non procedere a meno che non possieda le competenze tecniche necessarie.</value>
   </data>
   <data name="GodModeSettingsWindow_GPU_TotalProcessingPowerTargetOnAcOffsetFromBaselineControl_Info" xml:space="preserve">
     <value>Useful to cap CPU power consumption to manage temperatures and optimize thermal headroom for the GPU.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Message" xml:space="preserve">
+    <value>The preset was saved, but the GPU power target could not be applied while the discrete GPU is inactive.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Title" xml:space="preserve">
+    <value>GPU power target not applied</value>
   </data>
   <data name="GodModeSettingsWindow_LegionSpaceWarning_Title" xml:space="preserve">
     <value>Le impostazioni della Modalità Personalizzata non saranno applicate correttamente quando lo Spazio Legione o i suoi servizi sono in esecuzione.</value>
