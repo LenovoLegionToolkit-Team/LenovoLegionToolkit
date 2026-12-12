@@ -2,7 +2,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using LenovoLegionToolkit.Lib.Controllers.GodMode;
-using LenovoLegionToolkit.Lib.Features;
 using LenovoLegionToolkit.Lib.Utils;
 using Newtonsoft.Json;
 
@@ -11,7 +10,6 @@ namespace LenovoLegionToolkit.Lib.Automation.Steps;
 [method: JsonConstructor]
 public class CycleGodModePresetAutomationStep() : IAutomationStep
 {
-    private readonly PowerModeFeature _feature = IoCContainer.Resolve<PowerModeFeature>();
     private readonly GodModeController _controller = IoCContainer.Resolve<GodModeController>();
 
     public async Task<bool> IsSupportedAsync()
@@ -37,11 +35,7 @@ public class CycleGodModePresetAutomationStep() : IAutomationStep
         var presetName = state.Presets[targetPresetId].Name;
 
         var newState = state with { ActivePresetId = targetPresetId };
-
-        await _controller.SetStateAsync(newState).ConfigureAwait(false);
-
-        if (await _feature.GetStateAsync().ConfigureAwait(false) == PowerModeState.GodMode)
-            await _controller.ApplyStateAsync().ConfigureAwait(false);
+        await _controller.SetActivePresetAsync(newState).ConfigureAwait(false);
 
         context.LastRunOutput = presetName;
     }
