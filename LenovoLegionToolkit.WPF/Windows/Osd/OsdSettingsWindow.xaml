@@ -217,6 +217,18 @@
                                 ValueChanged="OsdSnapThreshold_ValueChanged" />
                         </custom:CardControl>
 
+                        <custom:CardControl Margin="0,0,0,8" Icon="Pin24" ToolTip="{x:Static resources:Resource.OsdSettings_General_AlwaysOnTop_Tooltip}">
+                            <custom:CardControl.Header>
+                                <TextBlock Text="{x:Static resources:Resource.OsdSettings_General_AlwaysOnTop}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            </custom:CardControl.Header>
+                            <wpfui:ToggleSwitch
+                                x:Name="_osdAlwaysOnTop"
+                                VerticalAlignment="Center"
+                                AutomationProperties.Name="{x:Static resources:Resource.OsdSettings_General_AlwaysOnTop}"
+                                Checked="OsdAlwaysOnTop_CheckedOrUnchecked"
+                                Unchecked="OsdAlwaysOnTop_CheckedOrUnchecked" />
+                        </custom:CardControl>
+
                         <custom:CardControl Margin="0,0,0,8" Icon="LockClosed24">
                             <custom:CardControl.Header>
                                 <TextBlock Text="{x:Static resources:Resource.OsdSettings_General_LockPosition}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

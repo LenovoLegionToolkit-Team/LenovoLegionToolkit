@@ -42,9 +42,13 @@ public static class WindowExtensions
     #region Constants
 
     private static readonly HWND HWND_TOPMOST = new HWND(-1);
+    private static readonly HWND HWND_BOTTOM = new HWND(1);
 
     private const int WM_STYLECHANGING = 0x007D;
     private const int WM_WINDOWPOSCHANGING = 0x0046;
+    private const int WM_MOUSEACTIVATE = 0x0021;
+    private const int MA_NOACTIVATE = 3;
+    private const int SWP_NOZORDER = 0x0004;
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_NOACTIVATE = 0x08000000;
@@ -106,6 +110,49 @@ public static class WindowExtensions
         }
     }
 
+    internal static bool IsDesktopWindow(HWND hwnd)
+    {
+        if (hwnd.IsNull)
+            return false;
+
+        if (hwnd == PInvoke.GetShellWindow())
+            return true;
+
+        // Explorer can host the desktop icons in a separate WorkerW window.
+        Span<char> className = stackalloc char[32];
+        var length = PInvoke.GetClassName(hwnd, className);
+        return className[..length].SequenceEqual("WorkerW") &&
+               !PInvoke.FindWindowEx(hwnd, HWND.Null, "SHELLDLL_DefView", null).IsNull;
+    }
+
+    internal static void PlaceOnDesktop(this Window window, HWND desktop)
+    {
+        if (PresentationSource.FromVisual(window) is not HwndSource source)
+            return;
+
+        var hwnd = (HWND)source.Handle;
+        var after = HWND_BOTTOM;
+        if (!desktop.IsNull)
+        {
+            // Show desktop can raise the shell over non-minimizable windows.
+            // Insert just above it without joining the topmost group.
+            after = PInvoke.GetWindow(desktop, GET_WINDOW_CMD.GW_HWNDPREV);
+            if (after == hwnd)
+                return;
+
+            if (!after.IsNull)
+            {
+                var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLong(after, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+                if (style.HasFlag(WINDOW_EX_STYLE.WS_EX_TOPMOST))
+                    after = HWND.Null; // HWND_TOP in the non-topmost group
+            }
+        }
+
+        PInvoke.SetWindowPos(hwnd, after, 0, 0, 0, 0,
+            SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE |
+            SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOSENDCHANGING);
+    }
+
     public static void SetClickThrough(this Window window, bool clickThrough)
     {
         if (PresentationSource.FromVisual(window) is not HwndSource source)
@@ -143,6 +190,12 @@ public static class WindowExtensions
 
     public static IntPtr WndProcHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (msg == WM_MOUSEACTIVATE && HwndSource.FromHwnd(hwnd)?.RootVisual is OsdWindowBase { Topmost: false })
+        {
+            handled = true;
+            return MA_NOACTIVATE;
+        }
+
         if (msg == WM_STYLECHANGING)
         {
             if (wParam.ToInt32() == GWL_EXSTYLE)
@@ -158,6 +211,11 @@ public static class WindowExtensions
         {
             var wp = Marshal.PtrToStructure<WINDOWPOS>(lParam);
             wp.flags |= SWP_NOACTIVATE;
+
+            // Dragging or resizing the OSD must not raise it over applications.
+            if (HwndSource.FromHwnd(hwnd)?.RootVisual is OsdWindowBase { Topmost: false })
+                wp.flags |= SWP_NOZORDER;
+
             Marshal.StructureToPtr(wp, lParam, false);
             HideFromTaskbar(hwnd);
             handled = true;
@@ -168,6 +226,8 @@ public static class WindowExtensions
             {
                 var osdSettings = IoCContainer.Resolve<OsdSettings>();
                 window.SetClickThrough(osdSettings.Store.IsLocked);
+                if (window is OsdWindowBase osd)
+                    osd.ApplyWindowLayer();
                 HideFromTaskbar(hwnd);
                 handled = true;
             }
