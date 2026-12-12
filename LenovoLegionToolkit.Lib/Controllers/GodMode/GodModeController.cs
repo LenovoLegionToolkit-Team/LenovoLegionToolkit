@@ -195,6 +195,25 @@ public class GodModeController(
 
     #region Apply State
 
+    public async Task SetActivePresetAsync(GodModeState state)
+    {
+        var mi = await GetMachineInformationAsync().ConfigureAwait(false);
+        if (mi.Properties.GodModePlatform != GodModePlatform.NonGaming &&
+            await IoCContainer.Resolve<PowerModeFeature>().GetStateAsync().ConfigureAwait(false) != PowerModeState.GodMode)
+        {
+            await SetStateAsync(state).ConfigureAwait(false);
+            return;
+        }
+
+        var (result, software) = await ApplyStateWithResultAsync(state).ConfigureAwait(false);
+        Log.Instance.Trace($"Preset application result. [id={state.ActivePresetId}, result={result}, software={software}]");
+
+        if (result != GodModeApplyResult.Applied)
+        {
+            throw new InvalidOperationException($"Could not fully apply preset {state.ActivePresetId}. [result={result}]");
+        }
+    }
+
     public async Task ApplyStateAsync()
         => await ApplyStateWithResultAsync().ConfigureAwait(false);
 
