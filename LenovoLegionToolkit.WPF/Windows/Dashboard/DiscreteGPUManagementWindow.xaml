@@ -206,7 +206,7 @@
                                     SelectionChanged="PStateComboBox_SelectionChanged" />
                                 <ComboBox
                                     x:Name="_pinModeComboBox"
-                                    Width="85"
+                                    Width="90"
                                     Margin="8,0,0,0"
                                     VerticalAlignment="Center"
                                     ToolTip="{x:Static resources:Resource.DiscreteGPUControl_PStatePinInfo}"
