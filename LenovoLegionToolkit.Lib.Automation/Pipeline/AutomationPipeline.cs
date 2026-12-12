@@ -81,6 +81,7 @@ public class AutomationPipeline
             try
             {
                 await step.RunAsync(context, environment, token).ConfigureAwait(false);
+                Log.Instance.Trace($"Step completed successfully. [type={step.GetType().Name}]");
             }
             catch (Exception ex)
             {
@@ -88,8 +89,6 @@ public class AutomationPipeline
 
                 stepExceptions.Add(ex);
             }
-
-            Log.Instance.Trace($"Step completed successfully. [type={step.GetType().Name}]");
         }
 
         if (stepExceptions.Count != 0)
