@@ -118,7 +118,6 @@ public static class WindowExtensions
         if (hwnd == PInvoke.GetShellWindow())
             return true;
 
-        // Explorer can host the desktop icons in a separate WorkerW window.
         Span<char> className = stackalloc char[32];
         var length = PInvoke.GetClassName(hwnd, className);
         return className[..length].SequenceEqual("WorkerW") &&
@@ -134,8 +133,6 @@ public static class WindowExtensions
         var after = HWND_BOTTOM;
         if (!desktop.IsNull)
         {
-            // Show desktop can raise the shell over non-minimizable windows.
-            // Insert just above it without joining the topmost group.
             after = PInvoke.GetWindow(desktop, GET_WINDOW_CMD.GW_HWNDPREV);
             if (after == hwnd)
                 return;
@@ -144,7 +141,7 @@ public static class WindowExtensions
             {
                 var style = (WINDOW_EX_STYLE)PInvoke.GetWindowLong(after, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
                 if (style.HasFlag(WINDOW_EX_STYLE.WS_EX_TOPMOST))
-                    after = HWND.Null; // HWND_TOP in the non-topmost group
+                    after = HWND.Null;
             }
         }
 
@@ -212,7 +209,6 @@ public static class WindowExtensions
             var wp = Marshal.PtrToStructure<WINDOWPOS>(lParam);
             wp.flags |= SWP_NOACTIVATE;
 
-            // Dragging or resizing the OSD must not raise it over applications.
             if (HwndSource.FromHwnd(hwnd)?.RootVisual is OsdWindowBase { Topmost: false })
                 wp.flags |= SWP_NOZORDER;
 

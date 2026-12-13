@@ -6559,16 +6559,7 @@ namespace LenovoLegionToolkit.WPF.Resources {
                 return ResourceManager.GetString("OsdSettings_General_AlwaysOnTop", resourceCulture);
             }
         }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Turn off to keep the overlay on the desktop behind other windows..
-        /// </summary>
-        public static string OsdSettings_General_AlwaysOnTop_Tooltip {
-            get {
-                return ResourceManager.GetString("OsdSettings_General_AlwaysOnTop_Tooltip", resourceCulture);
-            }
-        }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Lock Position.
         /// </summary>
