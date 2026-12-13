@@ -243,7 +243,7 @@ Gen 7 ve Gen 8 dizüstü bilgisayarlarda Hibrit mod için 2 ek ayar daha bulunur
 1. Hibrit yalnızca iGPU - bu modda dGPU bağlantısı tamamen kesilir (bir USB sürücüyü güvenli çıkarır gibi düşünün), böylece en iyi pil ömrünü istediğinizde güç tüketme riski kalmaz.
 2. Hibrit Otomatik - yukarıdakine benzer ancak pil gücündeyken dGPU bağlantısını otomatik keserek ve AC adaptörü taktığınızda yeniden bağlayarak işlemi otomatikleştirmeye çalışır.
 
-Harici GPU kullanıldığı durumlarda bağlantısı kesilmeyebilir ve çoğu durumda kesilmeyecektir. Buna dGPU kullanan uygulamalar, bağlı harici monitör ve muhtemelen Lenovo tarafından belirtilmeyen diğer bazı durumlar dahildir. Sorun yaşarsanız Hibrit Modlar arasında geçiş yapmadan önce LLT'deki "GPU'yu Devre Dışı Bırak" seçeneğini kullanıyorsanız, dGPU'nun Kapalı (Powered Off) olarak göründüğünden ve harici ekran bağlı olmadığından emin olun.
+Harici GPU kullanıldığı durumlarda bağlantısı kesilmeyebilir ve çoğu durumda kesilmeyecektir. Buna dGPU kullanan uygulamalar, bağlı harici monitör ve muhtemelen Lenovo tarafından belirtilmeyen diğer bazı durumlar dahildir. Sorun yaşarsanız Hibrit Modlar arasında geçiş yapmadan önce LLT'deki "GPU'yu Pasifleştir (Deactivate GPU)" seçeneğini kullanıyorsanız, dGPU'nun Kapalı (Powered Off) olarak göründüğünden ve harici ekran bağlı olmadığından emin olun.
 
 Yukarıdaki tüm ayarlar Gömülü Denetleyicinin (EC) yerleşik işlevlerini kullanır ve ne kadar iyi çalıştıkları Lenovo'nun donanım yazılımı (firmware) uygulamasına bağlıdır. Gözlemlerimize göre sık sık geçiş yapmadığınız sürece güvenilirdirler. Bu yöntemlerdeki değişiklikler anlık olmadığı için sabırlı olun. LLT ayrıca sık Hibrit Mod geçişlerini engelleyerek ve EC uyandırmayı başaramazsa dGPU'yu uyandırmak için ek denemeler yaparak bu sorunları hafifletmeye çalışır. EC'nin uyandıramadığı durumlarda Hibrit Moda geçerken dGPU'nun yeniden görünmesi 10 saniye kadar sürebilir.
 
@@ -404,7 +404,7 @@ LLT, betik içinden erişilebilen bazı değişkenleri işlem ortamına otomatik
 
 #### Çıktı
 
-"Çıkışı bekle" (Wait for exit) işaretliyse LLT, başlatılan işlemin standart çıktısından (stdout) gelen veriyi yakalar. Bu çıktı `$RUN_OUTPUT$` değişkeninde saklanır ve Bildirim göster adımında görüntülenebilir.
+"Bitene kadar bekle (Wait for exit)" işaretliyse LLT, başlatılan işlemin standart çıktısından (stdout) gelen veriyi yakalar. Bu çıktı `$RUN_OUTPUT$` değişkeninde saklanır ve Bildirim göster adımında görüntülenebilir.
 
 ### Komut Satırı Arayüzü (CLI)
 
