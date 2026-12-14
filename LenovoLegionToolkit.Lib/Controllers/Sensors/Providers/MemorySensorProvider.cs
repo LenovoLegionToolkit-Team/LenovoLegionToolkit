@@ -12,10 +12,9 @@ public class MemorySensorProvider : ISensorProvider
     private const float BYTES_PER_GB = 1024f * 1024f * 1024f;
 
     private const string MEM_TOTAL = "Total Memory";
+    private const string MEM_VIRTUAL = "Virtual Memory";
     private const string MEM_USED = "Memory Used";
     private const string MEM_AVAILABLE = "Memory Available";
-
-    private static readonly string[] TempKeywords = ["DIMM", "SPD", "Temperature"];
 
     private ISensor? _loadSensor, _usedSensor, _availableSensor;
     private readonly List<ISensor> _tempSensors = [];
@@ -49,19 +48,14 @@ public class MemorySensorProvider : ISensorProvider
         _usedSensor = mem.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Data && s.Name.Contains(MEM_USED, StringComparison.OrdinalIgnoreCase));
         _availableSensor = mem.Sensors.FirstOrDefault(s => s.SensorType == SensorType.Data && s.Name.Contains(MEM_AVAILABLE, StringComparison.OrdinalIgnoreCase));
 
-        foreach (var hw in hardware.Where(h => h.HardwareType == HardwareType.Memory))
+        foreach (var hw in hardware.Where(h => h.HardwareType == HardwareType.Memory && h.Name is not (MEM_TOTAL or MEM_VIRTUAL)))
         {
             if (hw.Sensors == null) continue;
             foreach (var s in hw.Sensors)
             {
-                if (s.SensorType != SensorType.Temperature) continue;
-                for (int ki = 0; ki < TempKeywords.Length; ki++)
+                if (s.SensorType == SensorType.Temperature && s.Index == 0)
                 {
-                    if (s.Name.Contains(TempKeywords[ki], StringComparison.OrdinalIgnoreCase))
-                    {
-                        _tempSensors.Add(s);
-                        break;
-                    }
+                    _tempSensors.Add(s);
                 }
             }
         }

@@ -1,5 +1,5 @@
 using System;
-using DiskInfoToolkit.Devices;
+using BlackSharp.Hardware.Storage.Devices;
 using LibreHardwareMonitor.Hardware;
 
 namespace LenovoLegionToolkit.Lib.Utils

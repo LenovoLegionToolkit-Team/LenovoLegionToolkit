@@ -22,14 +22,14 @@ public partial class GpuSensorProvider : ISensorProvider
     private static partial Regex IsAmdIGpu();
 
     private static readonly string[] TempFallback = ["Average", "GPU Core", "Junction", "Hot Spot", "Temperature"];
-    private static readonly string[] PowerFallback = ["GPU Power", "Board Power", "Total Graphics Power", "Power"];
+    private static readonly string[] PowerFallback = ["GPU Package", "GPU Board Power", "GPU Power", "GPU PPT", "GPU Core", "Board Power", "Total Graphics Power", "Power"];
 
     private static readonly SensorSlot[] Slots =
     [
         new(SensorItem.GpuUtilization,     SensorType.Load,        "Core"),
         new(SensorItem.GpuCoreTemperature, SensorType.Temperature, "Core"),
         new(SensorItem.GpuFrequency,       SensorType.Clock,       "Core"),
-        new(SensorItem.GpuPower,           SensorType.Power,       ""),
+        new(SensorItem.GpuPower,           SensorType.Power,       "Package"),
         new(SensorItem.GpuVramTemperature, SensorType.Temperature, "GPU Memory Junction", dgpuOnly: true),
         new(SensorItem.GpuVramUtilization, SensorType.Data,        "D3D Dedicated Memory Used"),
         new(SensorItem.GpuVramTotal,       SensorType.Data,        "GPU Memory Total"),
@@ -100,7 +100,7 @@ public partial class GpuSensorProvider : ISensorProvider
             if (slot.DgpuOnly && !dgpu)
                 continue;
 
-            var sensor = gpu.Sensors.FirstOrDefault(x => x.SensorType == slot.Type && (string.IsNullOrEmpty(slot.NamePattern) || x.Name.Contains(slot.NamePattern)));
+            var sensor = gpu.Sensors.FirstOrDefault(x => x.SensorType == slot.Type && x.Name.Contains(slot.NamePattern));
             sensor ??= gpu.Sensors.FirstOrDefault(x => x.SensorType == slot.Type && x.Name.Contains(slot.NamePattern, StringComparison.OrdinalIgnoreCase));
             sensors[slot.Item] = sensor!;
         }
