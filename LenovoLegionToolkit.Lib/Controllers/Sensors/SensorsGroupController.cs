@@ -16,6 +16,7 @@ using LenovoLegionToolkit.Lib.Settings;
 using LenovoLegionToolkit.Lib.System;
 using LenovoLegionToolkit.Lib.Utils;
 using LibreHardwareMonitor.Hardware;
+using LibreHardwareMonitor.KernelDriver;
 
 namespace LenovoLegionToolkit.Lib.Controllers.Sensors;
 
@@ -87,12 +88,16 @@ public class SensorsGroupController : IDisposable
     private const int MIN_UPDATE_INTERVAL_MS = 100;
 
     private readonly Dictionary<object, SensorSubscription> _subscribers = [];
+    private readonly SemaphoreSlim _gpuOwnershipGate = new(1, 1);
     private CancellationTokenSource? _producerCts;
     private Task? _producerTask;
+    private volatile bool _hasGpuSubscribers;
+    private volatile bool _ownsGpuController;
     public event Action<HardwareSensorSnapshot>? SensorsUpdated;
 
     private readonly GPUController _gpuController = IoCContainer.Resolve<GPUController>();
     private readonly HybridModeFeature _hybridModeFeature = IoCContainer.Resolve<HybridModeFeature>();
+    private readonly ApplicationSettings _applicationSettings = IoCContainer.Resolve<ApplicationSettings>();
 
     private readonly struct SensorSubscription(TimeSpan interval, HardwareUpdateScope scope)
     {
@@ -239,6 +244,8 @@ public class SensorsGroupController : IDisposable
 
             try
             {
+                HardwareDriver.Kind = HardwareDriverKind.PawnIo;
+
                 _computer = new Computer
                 {
                     ShouldPauseNvidiaPolling = _hybridModeFeature.ShouldKeepDGPUAsleep,
@@ -477,6 +484,7 @@ public class SensorsGroupController : IDisposable
             var gpuInactive = false;
             if (includesGpu)
             {
+                await EnsureGpuControllerForSubscribersAsync().ConfigureAwait(false);
                 var gpuState = await _gpuController.GetLastKnownStateAsync().ConfigureAwait(false);
                 var instanceId = Volatile.Read(ref _nvidiaGpuInstanceId);
                 var kernelInactive = Devices.GetNvidiaGpuKernelPowerState(instanceId, out instanceId) != NvidiaGpuKernelPowerState.Active;
@@ -675,19 +683,94 @@ public class SensorsGroupController : IDisposable
             return;
         }
 
-        StopProducerLoop();
+        _hasGpuSubscribers = _subscribers.Values.Any(s => Includes(s.Scope, HardwareUpdateScope.Gpu));
+        if (!_hasGpuSubscribers)
+        {
+            ReleaseGpuControllerOwnership();
+        }
+
+        StopProducerLoop(clearGpuSubscribers: false);
 
         _producerCts = new CancellationTokenSource();
         var token = _producerCts.Token;
         _producerTask = Task.Run(() => ProducerLoop(token), token);
     }
 
-    private void StopProducerLoop()
+    private void StopProducerLoop(bool clearGpuSubscribers = true)
     {
+        if (clearGpuSubscribers && _hasGpuSubscribers)
+        {
+            _hasGpuSubscribers = false;
+            ReleaseGpuControllerOwnership();
+        }
+
         _producerCts?.Cancel();
         _producerCts?.Dispose();
         _producerCts = null;
         _producerTask = null;
+    }
+
+    private async Task EnsureGpuControllerForSubscribersAsync()
+    {
+        if (!_hasGpuSubscribers || (_ownsGpuController && _gpuController.IsStarted))
+        {
+            return;
+        }
+
+        await _gpuOwnershipGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (!_hasGpuSubscribers)
+            {
+                return;
+            }
+
+            if (!_gpuController.IsStarted)
+            {
+                if (!await Task.Run(_gpuController.IsSupported).ConfigureAwait(false))
+                    return;
+
+                await _gpuController.StartAsync(delay: 0, interval: _applicationSettings.Store.GPUMonitoringInterval, owner: this).ConfigureAwait(false);
+                _ownsGpuController = true;
+                await _gpuController.RefreshNowAsync().ConfigureAwait(false);
+            }
+            else if (!_ownsGpuController)
+            {
+                await _gpuController.StartAsync(owner: this).ConfigureAwait(false);
+                _ownsGpuController = true;
+            }
+
+            if (!_hasGpuSubscribers)
+            {
+                _ownsGpuController = false;
+                await _gpuController.StopAsync(owner: this).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _gpuOwnershipGate.Release();
+        }
+    }
+
+    private void ReleaseGpuControllerOwnership() => _ = ReleaseGpuControllerOwnershipAsync();
+
+    private async Task ReleaseGpuControllerOwnershipAsync()
+    {
+        await _gpuOwnershipGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_hasGpuSubscribers || !_ownsGpuController)
+            {
+                return;
+            }
+
+            _ownsGpuController = false;
+            await _gpuController.StopAsync(owner: this).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gpuOwnershipGate.Release();
+        }
     }
 
     private async Task ProducerLoop(CancellationToken token)

@@ -173,7 +173,7 @@ public class GameAutoListener : AbstractAutoListener<GameAutoListener.ChangedEve
 
         if (_settings.Store.GameDetection.UseDiscreteGPU)
         {
-            await _gpuController.StartAsync().ConfigureAwait(false);
+            await _gpuController.StartAsync(owner: this).ConfigureAwait(false);
             _gpuController.Refreshed += GpuController_Refreshed;
 
             try
@@ -231,6 +231,7 @@ public class GameAutoListener : AbstractAutoListener<GameAutoListener.ChangedEve
         await _effectiveGameModeDetector.StopAsync().ConfigureAwait(false);
 
         _gpuController.Refreshed -= GpuController_Refreshed;
+        await _gpuController.StopAsync(owner: this).ConfigureAwait(false);
         var toCleanup = new HashSet<Process>(ReferenceEqualityComparer.Instance);
 
         try

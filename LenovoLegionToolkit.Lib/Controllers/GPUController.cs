@@ -26,6 +26,8 @@ public class GPUController
     private readonly AsyncLock _stateLock = new();
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly SemaphoreSlim _pStateGate = new(1, 1);
+    private readonly Lock _ownersLock = new();
+    private readonly HashSet<object> _owners = [];
 
     public int Interval { get; set; } = 5000;
 
@@ -81,42 +83,74 @@ public class GPUController
         }
     }
 
-    public Task StartAsync(int delay = -1, int interval = 5_000)
+    public Task StartAsync(int delay = -1, int? interval = null, object? owner = null)
     {
-        if (IsStarted)
-        {
-            return Task.CompletedTask;
-        }
-
-        Interval = interval;
-
         var startupDelay = delay >= 0 ? delay : IoCContainer.Resolve<ApplicationSettings>().Store.GPUMonitoringStartupDelay;
 
-        var source = new CancellationTokenSource();
-        var token = source.Token;
-        if (Interlocked.CompareExchange(ref _refreshCancellationTokenSource, source, null) is not null)
+        CancellationTokenSource source;
+        lock (_ownersLock)
         {
-            source.Dispose();
-            return Task.CompletedTask;
+            if (owner is not null)
+            {
+                _owners.Add(owner);
+            }
+
+            if (interval.HasValue)
+            {
+                Interval = interval.Value;
+            }
+
+            if (_refreshCancellationTokenSource is not null)
+            {
+                return Task.CompletedTask;
+            }
+
+            source = new CancellationTokenSource();
+            _refreshCancellationTokenSource = source;
         }
 
-        _ = Task.Run(() => RefreshLoopAsync(startupDelay, source, token));
+        _ = Task.Run(() => RefreshLoopAsync(startupDelay, source, source.Token));
 
         return Task.CompletedTask;
     }
 
-    public async Task StopAsync(bool waitForFinish = false)
+    public async Task StopAsync(bool waitForFinish = false, object? owner = null)
     {
-        using var source = Interlocked.Exchange(ref _refreshCancellationTokenSource, null);
+        CancellationTokenSource? source;
+        lock (_ownersLock)
+        {
+            if (owner is not null)
+            {
+                if (!_owners.Remove(owner) || _owners.Count > 0)
+                {
+                    return;
+                }
+            }
+            else
+            {
+                _owners.Clear();
+            }
+
+            source = _refreshCancellationTokenSource;
+            _refreshCancellationTokenSource = null;
+        }
+
         if (source is null)
         {
             return;
         }
 
-        await source.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await source.CancelAsync().ConfigureAwait(false);
 
-        await _refreshGate.WaitAsync().ConfigureAwait(false);
-        _refreshGate.Release();
+            await _refreshGate.WaitAsync().ConfigureAwait(false);
+            _refreshGate.Release();
+        }
+        finally
+        {
+            source.Dispose();
+        }
     }
 
     public async Task RestartGPUAsync()
@@ -237,7 +271,17 @@ public class GPUController
         }
         finally
         {
-            if (Interlocked.CompareExchange(ref _refreshCancellationTokenSource, null, source) == source)
+            var shouldDispose = false;
+            lock (_ownersLock)
+            {
+                if (ReferenceEquals(_refreshCancellationTokenSource, source))
+                {
+                    _refreshCancellationTokenSource = null;
+                    shouldDispose = true;
+                }
+            }
+
+            if (shouldDispose)
                 source.Dispose();
         }
     }

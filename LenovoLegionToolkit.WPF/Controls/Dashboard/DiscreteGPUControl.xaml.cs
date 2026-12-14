@@ -52,8 +52,7 @@ public partial class DiscreteGPUControl
         if (!isSupported)
             throw new InvalidOperationException("Unsupported operation");
 
-        _gpuController.Interval = _settings.Store.GPUMonitoringInterval;
-        await _gpuController.StartAsync();
+        await _gpuController.StartAsync(interval: _settings.Store.GPUMonitoringInterval, owner: this);
     }
 
     private async void NativeWindowsMessageListener_Changed(object? sender, NativeWindowsMessageListener.ChangedEventArgs e)
@@ -76,8 +75,7 @@ public partial class DiscreteGPUControl
 
         _content.Visibility = Visibility.Hidden;
 
-        if (!_settings.Store.GameDetection.UseDiscreteGPU)
-            await _gpuController.StopAsync();
+        await _gpuController.StopAsync(owner: this);
     }
 
     private void GpuController_Refreshed(object? sender, GPUStatus e) => _ = Dispatcher.InvokeAsync(() => UpdateGpuStatus(e));
