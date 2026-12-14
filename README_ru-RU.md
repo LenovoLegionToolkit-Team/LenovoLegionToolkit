@@ -463,7 +463,7 @@ LLT использует open-source библиотеки. Компоненты,
 - Markdig ([xoofx/markdig](https://github.com/xoofx/markdig)) & Markdig.Wpf ([Kryptos-FR/markdig.wpf](https://github.com/Kryptos-FR/markdig.wpf))
 
 **Системы и оборудование:**
-- RAMSPDToolkit ([Blacktempel/RAMSPDToolkit](https://github.com/Blacktempel/RAMSPDToolkit))
+- BlackSharp.Hardware ([Blacktempel/BlackSharp.Hardware](https://github.com/Blacktempel/BlackSharp.Hardware))
 - LibreHardwareMonitor ([LenovoLegionToolkit-Team/LibreHardwareMonitor](https://github.com/LenovoLegionToolkit-Team/LibreHardwareMonitor))
 - PawnIO ([namazso/PawnIO](https://github.com/namazso/PawnIO))
 - CoordinateSharp ([Tronald/CoordinateSharp](https://github.com/Tronald/CoordinateSharp))

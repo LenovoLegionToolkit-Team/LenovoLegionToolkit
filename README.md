@@ -472,7 +472,7 @@ LLT makes use of several open-source libraries. Components hosted under the [Len
 * **Markdig** ([xoofx/markdig](https://github.com/xoofx/markdig)) & **Markdig.Wpf** ([Kryptos-FR/markdig.wpf](https://github.com/Kryptos-FR/markdig.wpf))
 
 **Systems & Hardware**
-* **RAMSPDToolkit** ([Blacktempel/RAMSPDToolkit](https://github.com/Blacktempel/RAMSPDToolkit))
+* **BlackSharp.Hardware** ([Blacktempel/BlackSharp.Hardware](https://github.com/Blacktempel/BlackSharp.Hardware))
 * **LibreHardwareMonitor** ([LenovoLegionToolkit-Team/LibreHardwareMonitor](https://github.com/LenovoLegionToolkit-Team/LibreHardwareMonitor))
 * **PawnIO** ([namazso/PawnIO](https://github.com/namazso/PawnIO))
 * **CoordinateSharp** ([Tronald/CoordinateSharp](https://github.com/Tronald/CoordinateSharp))
