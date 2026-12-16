@@ -49,9 +49,13 @@ public class ITSModeControl : AbstractComboBoxFeatureCardControl<ITSMode>
         return panel;
     }
 
-    private void ConfigButton_Click(object sender, RoutedEventArgs e)
+    private async void ConfigButton_Click(object sender, RoutedEventArgs e)
     {
-        var window = new GodModeSettingsWindow { Owner = Window.GetWindow(this) };
+        var machine = await Compatibility.GetMachineInformationAsync();
+        Window window = machine.Properties.SupportsGodMode
+            ? new GodModeSettingsWindow()
+            : new ITSModeSettingsWindow();
+        window.Owner = Window.GetWindow(this);
         window.ShowDialog();
     }
 

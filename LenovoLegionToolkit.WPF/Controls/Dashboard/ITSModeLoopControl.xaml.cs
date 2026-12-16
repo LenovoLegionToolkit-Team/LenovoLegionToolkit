@@ -11,6 +11,7 @@ using LenovoLegionToolkit.Lib.Features;
 using LenovoLegionToolkit.Lib.Settings;
 using LenovoLegionToolkit.WPF.Controls.Custom;
 using LenovoLegionToolkit.WPF.Extensions;
+using LenovoLegionToolkit.WPF.Resources;
 using Wpf.Ui.Common;
 
 namespace LenovoLegionToolkit.WPF.Controls.Dashboard;
@@ -25,11 +26,13 @@ public partial class ITSModeLoopControl
     public ITSModeLoopControl()
     {
         InitializeComponent();
+        IsEnabled = false;
         Loaded += ITSModeLoopControl_Loaded;
     }
 
     private async void ITSModeLoopControl_Loaded(object sender, RoutedEventArgs e)
     {
+        Loaded -= ITSModeLoopControl_Loaded;
         await LoadAsync();
     }
 
@@ -50,16 +53,23 @@ public partial class ITSModeLoopControl
                 .Concat(supportedStates.Where(s => !userOrder.Contains(s)))
                 .ToList();
 
-            Dispatcher.Invoke(() => BuildModeCards(orderedModes, disabledSet));
+            BuildModeCards(orderedModes, disabledSet);
+            IsEnabled = _modeCards.Count > 0;
         }
         catch (Exception ex)
         {
             Lib.Utils.Log.Instance.Trace($"Failed to load ITS mode config: {ex}");
         }
+
+        if (!IsEnabled)
+            _description.Text = Resource.GodModeSettingsWindow_Error_Load_Title;
     }
 
     public void Save()
     {
+        if (!IsEnabled)
+            return;
+
         var order = GetCurrentOrder();
         var disabled = _toggles
             .Where(kv => kv.Value.IsChecked != true)
@@ -73,6 +83,9 @@ public partial class ITSModeLoopControl
 
     public async Task SaveAsync()
     {
+        if (!IsEnabled)
+            return;
+
         var order = GetCurrentOrder();
         var disabled = _toggles
             .Where(kv => kv.Value.IsChecked != true)

@@ -9,6 +9,7 @@
 
     <StackPanel>
         <custom:HintText
+            x:Name="_description"
             Margin="0,0,0,8"
             Text="{x:Static resources:Resource.ITSModeConfigWindow_Description}" />
 

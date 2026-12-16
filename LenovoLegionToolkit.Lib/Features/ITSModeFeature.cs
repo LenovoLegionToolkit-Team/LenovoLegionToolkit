@@ -110,6 +110,25 @@ public partial class ITSModeFeature : IFeature<ITSMode>
         _settings.SynchronizeStore();
     }
 
+    internal static bool IsDispatcherAvailable()
+    {
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(REG_KEY_DISPATCHER);
+            if (key is null || ReadRegistryInt(key, VAL_VERSION, 0) < DISPATCHER_VERSION_3 ||
+                ReadRegistryInt(key, VAL_ITS_FN_CAP, 0) <= 0 || ReadDispatcherMode(key) == ITSMode.None)
+                return false;
+
+            using var service = new ServiceController(DISPATCHER_SERVICE_NAME);
+            return service.Status == ServiceControllerStatus.Running && CheckEnergyDriver();
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"Failed to check ITS dispatcher availability.", ex);
+            return false;
+        }
+    }
+
     public async Task<bool> IsSupportedAsync()
     {
         if (await UseExperimentalDriverAsync().ConfigureAwait(false))
@@ -255,6 +274,14 @@ public partial class ITSModeFeature : IFeature<ITSMode>
             }
             else
             {
+                // On ZhaoYang, don't send a mode change when there's no user selection to restore.
+                var mi = await Compatibility.GetMachineInformationAsync().ConfigureAwait(false);
+                if (mi.LegionSeries == LegionSeries.ZhaoYang)
+                {
+                    LastItsMode = currentState;
+                    return currentState != ITSMode.None;
+                }
+
                 await SetStateAsync(currentState).ConfigureAwait(false);
 
                 if (savedState != currentState)
@@ -372,6 +399,28 @@ public partial class ITSModeFeature : IFeature<ITSMode>
         return mode.GetDisplayName();
     }
 
+    private static ITSMode ReadDispatcherMode(RegistryKey key)
+    {
+        var useVersioned = (ReadRegistryInt(key, VAL_ITS_FN_CAP, 0) & 0x10) != 0;
+        var name = useVersioned ? VAL_ITS_CUR_SET_V : VAL_ITS_CUR_SET;
+        var currentSetting = ReadRegistryInt(key, name, -1);
+        if (currentSetting == -1)
+        {
+            name = useVersioned ? VAL_ITS_CUR_SET : VAL_ITS_CUR_SET_V;
+            currentSetting = ReadRegistryInt(key, name, -1);
+        }
+
+        Log.Instance.Trace($"ITS mode check: {name}={currentSetting}");
+        return currentSetting switch
+        {
+            0 => ITSMode.ItsAuto,
+            1 => ITSMode.MmcCool,
+            3 => ITSMode.MmcPerformance,
+            4 => ITSMode.MmcGeek,
+            _ => ITSMode.None
+        };
+    }
+
     public async Task<ITSMode> GetITSModeEx()
     {
         try
@@ -387,32 +436,7 @@ public partial class ITSModeFeature : IFeature<ITSMode>
             if (dispatcherVersion >= DISPATCHER_VERSION_3)
             {
                 using RegistryKey? key = Registry.LocalMachine.OpenSubKey(REG_KEY_DISPATCHER, false);
-                if (key != null)
-                {
-                    int capability = ReadRegistryInt(key, VAL_ITS_FN_CAP, 0);
-                    bool useVersioned = (capability & 0x10) != 0;
-
-                    int currentSetting = ReadRegistryInt(key, useVersioned ? VAL_ITS_CUR_SET_V : VAL_ITS_CUR_SET, -1);
-                    if (currentSetting == -1 && useVersioned)
-                    {
-                        currentSetting = ReadRegistryInt(key, VAL_ITS_CUR_SET, -1);
-                    }
-                    else if (currentSetting == -1 && !useVersioned)
-                    {
-                        currentSetting = ReadRegistryInt(key, VAL_ITS_CUR_SET_V, -1);
-                    }
-
-                    Log.Instance.Trace($"ITS mode check: {(useVersioned ? VAL_ITS_CUR_SET_V : VAL_ITS_CUR_SET)}={currentSetting}");
-
-                    return currentSetting switch
-                    {
-                        0 => ITSMode.ItsAuto,
-                        1 => ITSMode.MmcCool,
-                        3 => ITSMode.MmcPerformance,
-                        4 => ITSMode.MmcGeek,
-                        _ => ITSMode.None
-                    };
-                }
+                return key is null ? ITSMode.None : ReadDispatcherMode(key);
             }
             else
             {
