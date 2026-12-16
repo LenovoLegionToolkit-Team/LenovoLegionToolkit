@@ -179,7 +179,7 @@ public static partial class Compatibility
 
         bool isAllowedVendor = ALLOWED_VENDORS.Contains(mi.Vendor, StringComparer.InvariantCultureIgnoreCase);
 
-        bool isAllowedModel = AllowedModelsPrefix.Any(prefix =>
+        bool isAllowedModel = mi.LegionSeries == LegionSeries.ZhaoYang || AllowedModelsPrefix.Any(prefix =>
             mi.Model.Contains(prefix, StringComparison.InvariantCultureIgnoreCase));
 
         bool hasLenovoPowerManagementDevice = HasLenovoPowerManagementDevice();
@@ -626,6 +626,11 @@ public static partial class Compatibility
 
     internal static LegionSeries GetLegionSeries(string model, string machineType)
     {
+        // Only enable the tested ZhaoYang configuration, not the entire product line.
+        if (machineType.Equals("83MH", StringComparison.OrdinalIgnoreCase) &&
+            model.Equals("ZhaoYang X5-14 IRH", StringComparison.OrdinalIgnoreCase))
+            return LegionSeries.ZhaoYang;
+
         if (MachineTypeMap.TryGetValue(machineType, out var series))
         {
             return series;
@@ -667,6 +672,9 @@ public static partial class Compatibility
     // so keyboard RGB cannot be controlled reliably here.
     private static bool GetIsExcludedFromLenovoLighting(BiosVersion? biosVersion, int generation, LegionSeries series)
     {
+        if (series == LegionSeries.ZhaoYang)
+            return true;
+
         if (series == LegionSeries.Legion_7 && generation == 6)
         {
             if (Log.Instance.IsTraceEnabled)

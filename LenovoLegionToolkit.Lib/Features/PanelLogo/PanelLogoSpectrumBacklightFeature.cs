@@ -15,14 +15,14 @@ public class PanelLogoSpectrumBacklightFeature(SpectrumKeyboardBacklightControll
             return true;
         }
 
-        var keyboardType = await WMI.LenovoLightingData.GetKeyboardTypeAsync().ConfigureAwait(false);
-        if (keyboardType is null or 4)
+        var isSupported = await controller.IsSupportedAsync().ConfigureAwait(false);
+        if (!isSupported)
         {
             return false;
         }
 
-        var isSupported = await controller.IsSupportedAsync().ConfigureAwait(false);
-        if (!isSupported)
+        var keyboardType = await WMI.LenovoLightingData.GetKeyboardTypeAsync().ConfigureAwait(false);
+        if (keyboardType is null or 4)
         {
             return false;
         }

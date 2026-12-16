@@ -402,6 +402,7 @@ public enum LegionSeries
     YOGA = 12,
     ThinkBook = 13,
     Motorola = 14,
+    ZhaoYang = 15,
     Unknown = 255
 }
 
