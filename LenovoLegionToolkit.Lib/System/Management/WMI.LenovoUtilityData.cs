@@ -12,10 +12,17 @@ public static partial class WMI
 {
     public static class LenovoUtilityData
     {
-        public static Task SetFeatureAsync(SpecialKeyLedState ledState) => WMI.CallAsync("root\\WMI",
-              $"SELECT * FROM LENOVO_UTILITY_DATA",
-              "SetFeature",
-              new() { { "featuretype", ledState } });
+        public static async Task SetFeatureAsync(SpecialKeyLedState ledState)
+        {
+            var result = await CallAsync("root\\WMI",
+                $"SELECT * FROM LENOVO_UTILITY_DATA",
+                "SetFeature",
+                new() { { "featuretype", (uint)ledState } },
+                props => (uint)props["Data"].Value).ConfigureAwait(false);
+
+            if (result != 0)
+                throw new InvalidOperationException($"LENOVO_UTILITY_DATA.SetFeature returned {result}.");
+        }
 
         public static async Task<bool> GetFeatureSupportStateAsync(int dataType, uint minVersion)
         {

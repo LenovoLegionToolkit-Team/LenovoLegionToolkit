@@ -323,8 +323,6 @@ public class SpecialKeyListener(
 
         await microphoneFeature.SetStateAsync(newState).ConfigureAwait(false);
         MessagingCenter.Publish(new NotificationMessage(notification));
-
-        await SpecialKeyLedHelper.SetLedAsync(isCurrentlyOn ? SpecialKeyLedState.MicrophoneOn : SpecialKeyLedState.MicrophoneOff).ConfigureAwait(false);
     }
 
     private static void NotifyWhiteBacklight(WhiteKeyboardBacklightState value)
