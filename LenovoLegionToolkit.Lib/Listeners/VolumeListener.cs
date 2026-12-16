@@ -2,13 +2,14 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using LenovoLegionToolkit.Lib.Controllers;
 using LenovoLegionToolkit.Lib.Utils;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 
 namespace LenovoLegionToolkit.Lib.Listeners;
 
-public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNotificationClient, IDisposable
+public class VolumeListener(SpecialKeyLedController ledController) : IListener<VolumeListener.ChangedEventArgs>, IMMNotificationClient, IDisposable
 {
     public class ChangedEventArgs(bool speakerMute) : EventArgs
     {
@@ -50,7 +51,7 @@ public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNot
                     _speakerDevice.AudioEndpointVolume.OnVolumeNotification += OnSpeakerVolumeNotification;
                     Log.Instance.Trace($"VolumeListener started. [device={_speakerDevice.FriendlyName}, mute={_lastMuteState}]");
 
-                    await SpecialKeyLedHelper.SetLedAsync(_lastMuteState.Value ? SpecialKeyLedState.SpeakerOn : SpecialKeyLedState.SpeakerOff).ConfigureAwait(false);
+                    await ledController.SetSpeakerLedAsync(_lastMuteState.Value).ConfigureAwait(false);
                 }
                 catch (Exception ex)
                 {
@@ -121,18 +122,20 @@ public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNot
             if (sourceDevice == null)
                 return;
 
+            Task ledUpdate;
             lock (_muteStateLock)
             {
-                if (_lastMuteState == data.Muted)
+                if (sourceDevice != _speakerDevice || _lastMuteState == data.Muted)
                     return;
 
                 _lastMuteState = data.Muted;
+                // Queue the update in the same order as the mute state changes.
+                ledUpdate = ledController.SetSpeakerLedAsync(data.Muted);
             }
 
+            await ledUpdate.ConfigureAwait(false);
             if (sourceDevice != _speakerDevice)
                 return;
-
-            await SpecialKeyLedHelper.SetLedAsync(data.Muted ? SpecialKeyLedState.SpeakerOn : SpecialKeyLedState.SpeakerOff).ConfigureAwait(false);
 
             await OnChangedAsync(data.Muted).ConfigureAwait(false);
         }
@@ -307,7 +310,7 @@ public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNot
         device.AudioEndpointVolume.OnVolumeNotification += OnSpeakerVolumeNotification;
         Log.Instance.Trace($"VolumeListener subscribed. [device={device.FriendlyName}, mute={_lastMuteState}, previousMute={previousMute}]");
 
-        _ = SpecialKeyLedHelper.SetLedAsync(newMute ? SpecialKeyLedState.SpeakerOn : SpecialKeyLedState.SpeakerOff);
+        _ = ledController.SetSpeakerLedAsync(newMute);
 
         if (previousMute != newMute && previousMute.HasValue)
         {

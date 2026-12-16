@@ -11,7 +11,6 @@ using System.Threading.Tasks;
 using LenovoLegionToolkit.Lib.Controllers.GodMode;
 using LenovoLegionToolkit.Lib.Controllers.Sensors;
 using LenovoLegionToolkit.Lib.Extensions;
-using LenovoLegionToolkit.Lib.Features;
 using LenovoLegionToolkit.Lib.System;
 using LenovoLegionToolkit.Lib.System.Management;
 using Newtonsoft.Json;
@@ -105,8 +104,11 @@ public static partial class Compatibility
         "15IC",
         "15IK",
 
-        // ThinkBooks
-        "ThinkBook"
+        // ThinkBook and ZhaoYang
+        "ThinkBook",
+        "ZhaoYang",
+        "Zhao Yang",
+        "昭阳"
     ];
 
     private static readonly Dictionary<string, LegionSeries> MachineTypeMap = new()
@@ -146,6 +148,9 @@ public static partial class Compatibility
         ("YOGA", LegionSeries.YOGA),
         ("Lenovo Slim", LegionSeries.Lenovo_Slim),
         ("ThinkBook", LegionSeries.ThinkBook),
+        ("ZhaoYang", LegionSeries.ZhaoYang),
+        ("Zhao Yang", LegionSeries.ZhaoYang),
+        ("昭阳", LegionSeries.ZhaoYang),
         ("Legion", LegionSeries.Legion_Legacy),
         ("Motorola", LegionSeries.Motorola),
         ("Motobook", LegionSeries.Motorola)
@@ -180,7 +185,7 @@ public static partial class Compatibility
 
         bool isAllowedVendor = ALLOWED_VENDORS.Contains(mi.Vendor, StringComparer.InvariantCultureIgnoreCase);
 
-        bool isAllowedModel = mi.LegionSeries == LegionSeries.ZhaoYang || AllowedModelsPrefix.Any(prefix =>
+        bool isAllowedModel = AllowedModelsPrefix.Any(prefix =>
             mi.Model.Contains(prefix, StringComparison.InvariantCultureIgnoreCase));
 
         bool hasLenovoPowerManagementDevice = HasLenovoPowerManagementDevice();
@@ -224,6 +229,8 @@ public static partial class Compatibility
         var smartFanVersion = await GetSmartFanVersionAsync().ConfigureAwait(false);
         var legionZoneVersion = await GetLegionZoneVersionAsync().ConfigureAwait(false);
         var features = await GetFeaturesAsync().ConfigureAwait(false);
+        var hasMisreportedBacklight = GetHasMisreportedKeyboardBacklight(machineType, model);
+        var godModePlatform = GetGodModePlatform(supportedPowerModes, smartFanVersion, legionZoneVersion, generation, model, machineType, biosVersion);
 
         var machineInformation = new MachineInformation
         {
@@ -243,17 +250,16 @@ public static partial class Compatibility
             {
                 SupportsAlwaysOnAc = GetAlwaysOnAcStatus(),
                 SupportsExtremeMode = GetSupportsExtremeMode(supportedPowerModes, smartFanVersion, legionZoneVersion),
-                GodModePlatform = GetGodModePlatform(supportedPowerModes, smartFanVersion, legionZoneVersion, generation, model, machineType, biosVersion),
+                GodModePlatform = godModePlatform,
                 SupportsGSync = await GetSupportsGSyncAsync().ConfigureAwait(false),
                 SupportsIGPUMode = await GetSupportsIGPUModeAsync().ConfigureAwait(false),
                 SupportsAIMode = await GetSupportsAIModeAsync().ConfigureAwait(false),
                 SupportsBootLogoChange = GetSupportBootLogoChange(),
-                SupportsITSMode = legionSeries == LegionSeries.ZhaoYang
-                    ? ITSModeFeature.IsDispatcherAvailable()
-                    : GetSupportITSMode(model),
+                SupportsITSMode = GetSupportsITSMode(legionSeries, godModePlatform),
                 HasQuietToPerformanceModeSwitchingBug = GetHasQuietToPerformanceModeSwitchingBug(biosVersion),
                 HasGodModeToOtherModeSwitchingBug = GetHasGodModeToOtherModeSwitchingBug(biosVersion),
-                IsExcludedFromLenovoLighting = GetIsExcludedFromLenovoLighting(biosVersion, generation, legionSeries),
+                HasMisreportedKeyboardBacklight = hasMisreportedBacklight,
+                IsExcludedFromLenovoLighting = hasMisreportedBacklight || GetIsExcludedFromLenovoLighting(biosVersion, generation, legionSeries),
                 IsExcludedFromPanelLogoLenovoLighting = GetIsExcludedFromPanelLenovoLighting(machineType, model),
                 HasAlternativeFullSpectrumLayout = GetHasAlternativeFullSpectrumLayout(machineType),
                 IsAmdDevice = GetIsAmdDevice(model),
@@ -469,7 +475,7 @@ public static partial class Compatibility
         string machineType,
         BiosVersion? biosVersion)
     {
-        if (GetSupportITSMode(model))
+        if (IsNonGamingGodModeModel(model))
         {
             return GodModePlatform.NonGaming;
         }
@@ -589,20 +595,25 @@ public static partial class Compatibility
         return true;
     }
 
-    private static bool GetSupportITSMode(string model)
+    private static bool GetSupportsITSMode(LegionSeries series, GodModePlatform? platform) => series switch
     {
-        var lower = model.ToLowerInvariant();
-        if (lower.Contains("IdeaPad Gaming", StringComparison.OrdinalIgnoreCase))
+        LegionSeries.ZhaoYang => ITSModeService.IsAvailable(),
+        _ => platform == GodModePlatform.NonGaming
+    };
+
+    private static bool IsNonGamingGodModeModel(string model)
+    {
+        if (model.Contains("IdeaPad Gaming", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
-        return lower.Contains("IdeaPad", StringComparison.OrdinalIgnoreCase)
-            || lower.Contains("ThinkBook", StringComparison.OrdinalIgnoreCase)
-            || lower.Contains("Lenovo Slim", StringComparison.OrdinalIgnoreCase)
-            || lower.Contains("Motobook", StringComparison.OrdinalIgnoreCase)
-            || lower.Contains("XiaoXin", StringComparison.OrdinalIgnoreCase)
-            || lower.Contains("YOGA", StringComparison.OrdinalIgnoreCase);
+        return model.Contains("IdeaPad", StringComparison.OrdinalIgnoreCase)
+            || model.Contains("ThinkBook", StringComparison.OrdinalIgnoreCase)
+            || model.Contains("Lenovo Slim", StringComparison.OrdinalIgnoreCase)
+            || model.Contains("Motobook", StringComparison.OrdinalIgnoreCase)
+            || model.Contains("XiaoXin", StringComparison.OrdinalIgnoreCase)
+            || model.Contains("YOGA", StringComparison.OrdinalIgnoreCase);
     }
 
     private static int GetMachineGeneration(string model)
@@ -629,11 +640,6 @@ public static partial class Compatibility
 
     internal static LegionSeries GetLegionSeries(string model, string machineType)
     {
-        // Only enable the tested ZhaoYang configuration, not the entire product line.
-        if (machineType.Equals("83MH", StringComparison.OrdinalIgnoreCase) &&
-            model.Equals("ZhaoYang X5-14 IRH", StringComparison.OrdinalIgnoreCase))
-            return LegionSeries.ZhaoYang;
-
         if (MachineTypeMap.TryGetValue(machineType, out var series))
         {
             return series;
@@ -670,14 +676,16 @@ public static partial class Compatibility
         return affectedBiosVersions.Any(bv => biosVersion?.IsHigherOrEqualThan(bv) ?? false);
     }
 
+    // The non-backlit 83MH keyboard reports the legacy backlight bit.
+    private static bool GetHasMisreportedKeyboardBacklight(string machineType, string model) =>
+        machineType.Equals("83MH", StringComparison.OrdinalIgnoreCase) &&
+        model.Equals("ZhaoYang X5-14 IRH", StringComparison.OrdinalIgnoreCase);
+
     // Legion 7 Gen 6 uses firmware-controlled RGB. I'm trying to add support but no luck. 
     // HID / Lenovo Lighting commands are accepted but ignored by firmware,
     // so keyboard RGB cannot be controlled reliably here.
     private static bool GetIsExcludedFromLenovoLighting(BiosVersion? biosVersion, int generation, LegionSeries series)
     {
-        if (series == LegionSeries.ZhaoYang)
-            return true;
-
         if (series == LegionSeries.Legion_7 && generation == 6)
         {
             if (Log.Instance.IsTraceEnabled)

@@ -6,9 +6,10 @@ public partial class ITSModeSettingsWindow
 {
     public ITSModeSettingsWindow() => InitializeComponent();
 
-    private void SaveButton_Click(object sender, RoutedEventArgs e)
+    private async void SaveButton_Click(object sender, RoutedEventArgs e)
     {
-        _loopControl.Save();
+        _buttonsPanel.IsEnabled = false;
+        await _loopControl.SaveAsync();
         Close();
     }
 }

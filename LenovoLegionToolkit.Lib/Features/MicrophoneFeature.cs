@@ -2,13 +2,14 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using LenovoLegionToolkit.Lib.Controllers;
 using LenovoLegionToolkit.Lib.Extensions;
 using LenovoLegionToolkit.Lib.Utils;
 using NAudio.CoreAudioApi;
 
 namespace LenovoLegionToolkit.Lib.Features;
 
-public class MicrophoneFeature : IFeature<MicrophoneState>
+public class MicrophoneFeature(SpecialKeyLedController ledController) : IFeature<MicrophoneState>
 {
     private readonly MMDeviceEnumerator _enumerator = new();
 
@@ -46,6 +47,6 @@ public class MicrophoneFeature : IFeature<MicrophoneState>
         var mute = MicrophoneState.Off == state;
         AudioEndpointVolumes.ForEach(v => v.Mute = mute);
 
-        await SpecialKeyLedHelper.SetLedAsync(mute ? SpecialKeyLedState.MicrophoneOn : SpecialKeyLedState.MicrophoneOff).ConfigureAwait(false);
+        await ledController.SetMicrophoneLedAsync(mute).ConfigureAwait(false);
     }
 }

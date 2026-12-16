@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using LenovoLegionToolkit.Lib;
 using LenovoLegionToolkit.Lib.Features;
@@ -40,18 +39,9 @@ public partial class ITSModeLoopControl
     {
         try
         {
-            var supportedStates = await _feature.GetAllStatesAsync().ConfigureAwait(true);
-
-            var userOrder = _settings.Store.FnQModeOrder;
-            if (userOrder == null || userOrder.Count == 0)
-                userOrder = [ITSMode.MmcCool, ITSMode.ItsAuto, ITSMode.MmcPerformance, ITSMode.MmcGeek];
-
+            var supportedStates = await _feature.GetAllStatesAsync();
+            var orderedModes = _settings.GetOrderedModes(supportedStates);
             var disabledSet = new HashSet<ITSMode>(_settings.Store.DisabledModes ?? []);
-
-            var orderedModes = userOrder
-                .Where(supportedStates.Contains)
-                .Concat(supportedStates.Where(s => !userOrder.Contains(s)))
-                .ToList();
 
             BuildModeCards(orderedModes, disabledSet);
             IsEnabled = _modeCards.Count > 0;
@@ -63,22 +53,6 @@ public partial class ITSModeLoopControl
 
         if (!IsEnabled)
             _description.Text = Resource.GodModeSettingsWindow_Error_Load_Title;
-    }
-
-    public void Save()
-    {
-        if (!IsEnabled)
-            return;
-
-        var order = GetCurrentOrder();
-        var disabled = _toggles
-            .Where(kv => kv.Value.IsChecked != true)
-            .Select(kv => kv.Key)
-            .ToList();
-
-        _settings.Store.FnQModeOrder = order;
-        _settings.Store.DisabledModes = disabled;
-        _settings.SynchronizeStore();
     }
 
     public async Task SaveAsync()
@@ -100,7 +74,7 @@ public partial class ITSModeLoopControl
         });
     }
 
-    private void BuildModeCards(List<ITSMode> orderedModes, HashSet<ITSMode> disabledSet)
+    private void BuildModeCards(IEnumerable<ITSMode> orderedModes, HashSet<ITSMode> disabledSet)
     {
         _modeCardsPanel.Children.Clear();
         _modeCards.Clear();

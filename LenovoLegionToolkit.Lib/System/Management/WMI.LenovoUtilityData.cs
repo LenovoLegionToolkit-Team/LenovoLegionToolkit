@@ -1,6 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Management;
 using System.Threading.Tasks;
 
 // ReSharper disable InconsistentNaming
@@ -12,6 +10,8 @@ public static partial class WMI
 {
     public static class LenovoUtilityData
     {
+        public static Task<bool> ExistsAsync() => WMI.ExistsAsync("root\\WMI", $"SELECT * FROM LENOVO_UTILITY_DATA");
+
         public static async Task SetFeatureAsync(SpecialKeyLedState ledState)
         {
             var result = await CallAsync("root\\WMI",

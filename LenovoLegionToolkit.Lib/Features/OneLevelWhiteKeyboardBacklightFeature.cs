@@ -16,9 +16,8 @@ public class OneLevelWhiteKeyboardBacklightFeature() : AbstractDriverFeature<One
                 return true;
             }
 
-            // The 83MH reports the legacy backlight bit even on its non-backlit keyboard.
             var mi = await Compatibility.GetMachineInformationAsync().ConfigureAwait(false);
-            if (mi.LegionSeries == LegionSeries.ZhaoYang)
+            if (mi.Properties.HasMisreportedKeyboardBacklight)
                 return false;
 
             var outBuffer = await SendCodeAsync(DriverHandle(), ControlCode, GetInBufferValue()).ConfigureAwait(false);

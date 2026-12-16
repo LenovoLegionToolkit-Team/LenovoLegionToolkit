@@ -148,6 +148,7 @@ public class IoCModule : Module
         builder.Register<StorageSensorProvider>(true);
         builder.Register<SensorsGroupController>(true);
         builder.Register<SmartFnLockController>();
+        builder.Register<SpecialKeyLedController>();
         builder.Register<SpectrumKeyboardBacklightController>();
         builder.Register<PowerButtonLedController>();
         builder.Register<WindowsPowerModeController>();
