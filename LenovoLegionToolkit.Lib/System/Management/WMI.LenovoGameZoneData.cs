@@ -217,5 +217,12 @@ public static partial class WMI
                 var high = value >> 16;
                 return Math.Max(low, high);
             });
+
+        public static Task<int> IsRestoreOCValueAsync(int idx) => CallAsync("root\\WMI",
+            $"SELECT * FROM LENOVO_GAMEZONE_DATA",
+            "IsRestoreOCValue",
+            new() { { "idx", idx } },
+            pdc => Convert.ToInt32(pdc["Data"].Value),
+            false);
     }
 }

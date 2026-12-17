@@ -32,6 +32,7 @@ using LenovoLegionToolkit.Lib.Services;
 using LenovoLegionToolkit.Lib.Settings;
 using LenovoLegionToolkit.Lib.SoftwareDisabler;
 using LenovoLegionToolkit.Lib.System;
+using LenovoLegionToolkit.Lib.System.Management;
 using LenovoLegionToolkit.Lib.Utils;
 using LenovoLegionToolkit.WPF.CLI;
 using LenovoLegionToolkit.WPF.Controls.Custom;
@@ -735,6 +736,8 @@ public partial class App
 
             if (await feature.IsSupportedAsync())
             {
+                await WMI.LenovoGameZoneData.IsRestoreOCValueAsync(1);
+
                 await feature.EnsureGodModeStateIsAppliedAsync(skipThrottle: true);
             }
 
