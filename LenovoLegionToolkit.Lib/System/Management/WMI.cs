@@ -55,7 +55,7 @@ public static partial class WMI
         }
     }
 
-    private static async Task CallAsync(string scope, FormattableString query, string methodName, Dictionary<string, object> methodParams)
+    private static async Task CallAsync(string scope, FormattableString query, string methodName, Dictionary<string, object> methodParams, bool throwOnFailure = true)
     {
         try
         {
@@ -74,11 +74,18 @@ public static partial class WMI
         catch (ManagementException ex)
         {
             var methodParamsStr = string.Join(", ", methodParams.Select(kv => $"{kv.Key}={kv.Value}"));
-            throw new ManagementException($"Call failed: {ex.Message}. [scope={scope}, query={query}, methodName={methodName}, methodParams={{{methodParamsStr}}}]", ex);
+            var message = $"Call failed: {ex.Message}. [scope={scope}, query={query}, methodName={methodName}, methodParams={{{methodParamsStr}}}]";
+
+            if (throwOnFailure)
+            {
+                throw new ManagementException(message, ex);
+            }
+
+            Log.Instance.Trace($"{message}");
         }
     }
 
-    private static async Task<T> CallAsync<T>(string scope, FormattableString query, string methodName, Dictionary<string, object> methodParams, Func<PropertyDataCollection, T> converter)
+    private static async Task<T> CallAsync<T>(string scope, FormattableString query, string methodName, Dictionary<string, object> methodParams, Func<PropertyDataCollection, T> converter, bool throwOnFailure = true)
     {
         try
         {
@@ -100,7 +107,16 @@ public static partial class WMI
         catch (ManagementException ex)
         {
             var methodParamsStr = string.Join(", ", methodParams.Select(kv => $"{kv.Key}={kv.Value}"));
-            throw new ManagementException($"Call failed: {ex.Message}. [scope={scope}, query={query}, methodName={methodName}, methodParams={{{methodParamsStr}}}]", ex);
+            var message = $"Call failed: {ex.Message}. [scope={scope}, query={query}, methodName={methodName}, methodParams={{{methodParamsStr}}}]";
+
+            if (throwOnFailure)
+            {
+                throw new ManagementException(message, ex);
+            }
+
+            Log.Instance.Trace($"{message}");
+
+            return default!;
         }
     }
 
