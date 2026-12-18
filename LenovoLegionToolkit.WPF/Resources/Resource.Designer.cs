@@ -6552,6 +6552,15 @@ namespace LenovoLegionToolkit.WPF.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Always on top.
+        /// </summary>
+        public static string OsdSettings_General_AlwaysOnTop {
+            get {
+                return ResourceManager.GetString("OsdSettings_General_AlwaysOnTop", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Lock Position.
         /// </summary>
         public static string OsdSettings_General_LockPosition {
