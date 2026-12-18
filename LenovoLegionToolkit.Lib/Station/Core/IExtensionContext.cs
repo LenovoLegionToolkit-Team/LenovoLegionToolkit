@@ -10,6 +10,7 @@ public interface IExtensionContext
     IAutomationStepRegistry AutomationSteps { get; }
     IAutomationTriggerRegistry AutomationTriggers { get; }
     IUiDispatcher UiDispatcher { get; }
+    ISensorOverrideRegistry SensorOverrides { get; }
     IExtensionLogger Logger { get; }
 
     string GetPluginStoragePath(string pluginId);

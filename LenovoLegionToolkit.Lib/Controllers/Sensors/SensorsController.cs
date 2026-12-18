@@ -3,12 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using LenovoLegionToolkit.Lib.Station.Services;
 using LenovoLegionToolkit.Lib.System.Management;
 using LenovoLegionToolkit.Lib.Utils;
 
 namespace LenovoLegionToolkit.Lib.Controllers.Sensors;
 
-public class SensorsController(GPUController gpuController) : AbstractSensorsController(gpuController)
+public class SensorsController(GPUController gpuController, ISensorOverrideRegistry sensorOverrides) : AbstractSensorsController(gpuController, sensorOverrides)
 {
     private enum ValueSource
     {
@@ -123,6 +124,8 @@ public class SensorsController(GPUController gpuController) : AbstractSensorsCon
     private Profile? _profile;
     private bool _initialized;
 
+    protected override int CpuFanId => _profile?.Cpu.FanId ?? base.CpuFanId;
+    protected override int GpuFanId => _profile?.Gpu.FanId ?? base.GpuFanId;
     protected override IReadOnlyList<SystemFanDefinition> SystemFanDefinitions => _profile?.SystemFans ?? [];
 
     public override async Task<bool> IsSupportedAsync()

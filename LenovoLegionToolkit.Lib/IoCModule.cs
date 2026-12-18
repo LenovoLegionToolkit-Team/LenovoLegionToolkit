@@ -21,6 +21,7 @@ using LenovoLegionToolkit.Lib.Scripting;
 using LenovoLegionToolkit.Lib.Services;
 using LenovoLegionToolkit.Lib.Settings;
 using LenovoLegionToolkit.Lib.SoftwareDisabler;
+using LenovoLegionToolkit.Lib.Station.Services;
 using LenovoLegionToolkit.Lib.System;
 using LenovoLegionToolkit.Lib.Utils;
 using LenovoLegionToolkit.Lib.Utils.Warranty;
@@ -142,6 +143,7 @@ public class IoCModule : Module
         builder.Register<RGBKeyboardBacklightController>();
         builder.Register<LampArrayController>();
         builder.Register<SensorsController>();
+        builder.Register<SensorOverrideRegistry>();
         builder.Register<CpuSensorProvider>(true);
         builder.Register<GpuSensorProvider>(true);
         builder.Register<MemorySensorProvider>(true);

@@ -22,13 +22,14 @@ public sealed class ExtensionContext : IExtensionContext
     private readonly SemaphoreSlim _settingsLock = new(1, 1);
     private Dictionary<string, JsonElement>? _settings;
 
-    public ExtensionContext(string pluginId, INavigationService navigation, IAutomationStepRegistry automationSteps, IAutomationTriggerRegistry automationTriggers, IUiDispatcher uiDispatcher, IExtensionLogger logger)
+    public ExtensionContext(string pluginId, INavigationService navigation, IAutomationStepRegistry automationSteps, IAutomationTriggerRegistry automationTriggers, IUiDispatcher uiDispatcher, ISensorOverrideRegistry sensorOverrides, IExtensionLogger logger)
     {
         _pluginId = pluginId;
         Navigation = navigation;
         AutomationSteps = automationSteps;
         AutomationTriggers = automationTriggers;
         UiDispatcher = uiDispatcher;
+        SensorOverrides = sensorOverrides;
         Logger = logger;
     }
 
@@ -36,6 +37,7 @@ public sealed class ExtensionContext : IExtensionContext
     public IAutomationStepRegistry AutomationSteps { get; }
     public IAutomationTriggerRegistry AutomationTriggers { get; }
     public IUiDispatcher UiDispatcher { get; }
+    public ISensorOverrideRegistry SensorOverrides { get; }
     public IExtensionLogger Logger { get; }
 
     public string GetPluginStoragePath(string pluginId)

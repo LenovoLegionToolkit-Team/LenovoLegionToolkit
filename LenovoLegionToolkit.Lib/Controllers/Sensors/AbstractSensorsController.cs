@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using LenovoLegionToolkit.Lib.Features.Hybrid;
+using LenovoLegionToolkit.Lib.Station.Services;
 using LenovoLegionToolkit.Lib.System;
 using LenovoLegionToolkit.Lib.System.Management;
 using LenovoLegionToolkit.Lib.Utils;
@@ -17,7 +18,7 @@ using Windows.Win32.System.Power;
 
 namespace LenovoLegionToolkit.Lib.Controllers.Sensors;
 
-public abstract class AbstractSensorsController(GPUController gpuController) : ISensorsController
+public abstract class AbstractSensorsController(GPUController gpuController, ISensorOverrideRegistry sensorOverrides) : ISensorsController
 {
     protected readonly struct GPUInfo(
         int utilization,
@@ -74,6 +75,8 @@ public abstract class AbstractSensorsController(GPUController gpuController) : I
     protected readonly record struct SystemFanDefinition(int SensorId, int FanId, CapabilityID SpeedCapability, int DisplayNumber);
 
     private readonly ConcurrentDictionary<(int SensorId, int FanId), int> _systemMaxFanSpeeds = new();
+    protected virtual int CpuFanId => 1;
+    protected virtual int GpuFanId => 2;
     protected virtual IReadOnlyList<SystemFanDefinition> SystemFanDefinitions => [];
     public IReadOnlyList<FanData> SystemFans { get; private set; } = [];
 
@@ -110,17 +113,24 @@ public abstract class AbstractSensorsController(GPUController gpuController) : I
 
         var cpuMaxCoreClock = _cpuMaxCoreClockCache ??= await GetCpuMaxCoreClockAsync().ConfigureAwait(false);
         var cpuCoreClock = GetCpuCoreClock();
-        var cpuCurrentTemperature = await GetCpuCurrentTemperatureAsync().ConfigureAwait(false);
-        var cpuCurrentFanSpeed = await GetCpuCurrentFanSpeedAsync().ConfigureAwait(false);
-        var cpuMaxFanSpeed = _cpuMaxFanSpeedCache ??= await GetCpuMaxFanSpeedAsync().ConfigureAwait(false);
+        var cpuCurrentTemperature = await TryResolveOverrideAsync(static p => p.GetCpuTemperatureAsync()).ConfigureAwait(false)
+            ?? await GetCpuCurrentTemperatureAsync().ConfigureAwait(false);
+        var cpuCurrentFanSpeed = await TryResolveOverrideAsync(p => p.GetFanSpeedAsync(CpuFanId)).ConfigureAwait(false)
+            ?? await GetCpuCurrentFanSpeedAsync().ConfigureAwait(false);
+        var cpuMaxFanSpeed = await TryResolveOverrideAsync(p => p.GetMaxFanSpeedAsync(CpuFanId)).ConfigureAwait(false)
+            ?? (_cpuMaxFanSpeedCache ??= await GetCpuMaxFanSpeedAsync().ConfigureAwait(false));
 
         var gpuInfo = await GetGPUInfoAsync().ConfigureAwait(false);
-        var gpuCurrentTemperature = gpuInfo.Temperature >= 0 ? gpuInfo.Temperature : await GetGpuCurrentTemperatureAsync().ConfigureAwait(false);
+        var gpuCurrentTemperature = await TryResolveOverrideAsync(static p => p.GetGpuTemperatureAsync()).ConfigureAwait(false)
+            ?? (gpuInfo.Temperature >= 0 ? gpuInfo.Temperature : await GetGpuCurrentTemperatureAsync().ConfigureAwait(false));
         var gpuMaxTemperature = gpuInfo.MaxTemperature >= 0 ? gpuInfo.MaxTemperature : genericMaxTemperature;
-        var gpuCurrentFanSpeed = await GetGpuCurrentFanSpeedAsync().ConfigureAwait(false);
-        var gpuMaxFanSpeed = _gpuMaxFanSpeedCache ??= await GetGpuMaxFanSpeedAsync().ConfigureAwait(false);
+        var gpuCurrentFanSpeed = await TryResolveOverrideAsync(p => p.GetFanSpeedAsync(GpuFanId)).ConfigureAwait(false)
+            ?? await GetGpuCurrentFanSpeedAsync().ConfigureAwait(false);
+        var gpuMaxFanSpeed = await TryResolveOverrideAsync(p => p.GetMaxFanSpeedAsync(GpuFanId)).ConfigureAwait(false)
+            ?? (_gpuMaxFanSpeedCache ??= await GetGpuMaxFanSpeedAsync().ConfigureAwait(false));
 
-        var motherboardTemperature = await GetMotherboardTemperatureAsync().ConfigureAwait(false);
+        var motherboardTemperature = await TryResolveOverrideAsync(static p => p.GetMotherboardTemperatureAsync()).ConfigureAwait(false)
+            ?? await GetMotherboardTemperatureAsync().ConfigureAwait(false);
         var systemFans = await GetSystemFansAsync().ConfigureAwait(false);
 
         var cpu = new SensorData(cpuUtilization,
@@ -150,8 +160,10 @@ public abstract class AbstractSensorsController(GPUController gpuController) : I
 
     public virtual async Task<FanSpeedTable> GetFanSpeedsAsync()
     {
-        var cpuFanSpeed = await GetCpuCurrentFanSpeedAsync().ConfigureAwait(false);
-        var gpuFanSpeed = await GetGpuCurrentFanSpeedAsync().ConfigureAwait(false);
+        var cpuFanSpeed = await TryResolveOverrideAsync(p => p.GetFanSpeedAsync(CpuFanId)).ConfigureAwait(false)
+            ?? await GetCpuCurrentFanSpeedAsync().ConfigureAwait(false);
+        var gpuFanSpeed = await TryResolveOverrideAsync(p => p.GetFanSpeedAsync(GpuFanId)).ConfigureAwait(false)
+            ?? await GetGpuCurrentFanSpeedAsync().ConfigureAwait(false);
         var systemFans = await GetSystemFansAsync().ConfigureAwait(false);
         return new FanSpeedTable(cpuFanSpeed, gpuFanSpeed, systemFans);
     }
@@ -166,7 +178,8 @@ public abstract class AbstractSensorsController(GPUController gpuController) : I
             var speed = -1;
             try
             {
-                speed = await GetSystemFanSpeedAsync(definition).ConfigureAwait(false);
+                speed = await TryResolveOverrideAsync(p => p.GetFanSpeedAsync(definition.FanId)).ConfigureAwait(false)
+                    ?? await GetSystemFanSpeedAsync(definition).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -174,7 +187,12 @@ public abstract class AbstractSensorsController(GPUController gpuController) : I
             }
 
             var key = (definition.SensorId, definition.FanId);
-            if (!_systemMaxFanSpeeds.TryGetValue(key, out var maxSpeed))
+            int maxSpeed;
+            if (await TryResolveOverrideAsync(p => p.GetMaxFanSpeedAsync(definition.FanId)).ConfigureAwait(false) is { } overrideMaxSpeed)
+            {
+                maxSpeed = overrideMaxSpeed;
+            }
+            else if (!_systemMaxFanSpeeds.TryGetValue(key, out maxSpeed))
             {
                 maxSpeed = -1;
                 try
@@ -214,6 +232,31 @@ public abstract class AbstractSensorsController(GPUController gpuController) : I
     protected abstract Task<int> GetCpuMaxFanSpeedAsync();
 
     protected abstract Task<int> GetGpuMaxFanSpeedAsync();
+
+    private Task<int?> TryResolveOverrideAsync(Func<ISensorOverrideProvider, Task<int?>> query)
+    {
+        var providers = sensorOverrides.Providers;
+        return providers.Count == 0 ? Task.FromResult<int?>(null) : ResolveCoreAsync(providers, query);
+
+        static async Task<int?> ResolveCoreAsync(IReadOnlyList<ISensorOverrideProvider> providers, Func<ISensorOverrideProvider, Task<int?>> query)
+        {
+            for (var i = providers.Count - 1; i >= 0; i--)
+            {
+                try
+                {
+                    var value = await query(providers[i]).ConfigureAwait(false);
+                    if (value.HasValue)
+                        return value.Value;
+                }
+                catch (Exception ex)
+                {
+                    Log.Instance.Trace($"Sensor override provider failed.", ex);
+                }
+            }
+
+            return null;
+        }
+    }
 
     protected static unsafe int GetCpuBaseClock()
     {
