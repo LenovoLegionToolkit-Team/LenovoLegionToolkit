@@ -10,14 +10,21 @@ namespace LenovoLegionToolkit.Lib.System.Management;
 
 public static partial class WMI
 {
+    // ManagementBaseObject (and ManagementObject) wrap a native IWbemClassObject that the GC does not see.
+    // It is released by ManagementBaseObject.Dispose(), which *hides* Component.Dispose() ("public new void
+    // Dispose()"). A using statement calls IDisposable.Dispose(), i.e. Component.Dispose(), which does NOT release
+    // it. So these objects must be disposed by calling Dispose() on a ManagementBaseObject-typed reference, as
+    // below. Otherwise each object keeps its native memory until a GC finalizes it, and since the managed side is
+    // tiny, GCs are rare: with Win32_ProcessStartTrace (one event per process started on the machine) this grows
+    // by ~240 KB per started process, i.e. hundreds of MB to GBs between GCs.
+
     private static async Task<bool> ExistsAsync(string scope, FormattableString query)
     {
         try
         {
             var queryFormatted = query.ToString(WMIPropertyValueFormatter.Instance);
-            var mos = new ManagementObjectSearcher(scope, queryFormatted);
-            var managementObjects = await mos.GetAsync().ConfigureAwait(false);
-            return managementObjects.Any();
+            var results = await QueryAsync(scope, queryFormatted, _ => true).ConfigureAwait(false);
+            return results.Count != 0;
         }
         catch
         {
@@ -29,7 +36,18 @@ public static partial class WMI
     {
         var queryFormatted = query.ToString(WMIPropertyValueFormatter.Instance);
         var watcher = new ManagementEventWatcher(scope, queryFormatted);
-        watcher.EventArrived += (_, e) => handler(e.NewEvent.Properties);
+        watcher.EventArrived += (_, e) =>
+        {
+            var newEvent = e.NewEvent;
+            try
+            {
+                handler(newEvent.Properties);
+            }
+            finally
+            {
+                newEvent.Dispose();
+            }
+        };
         watcher.Start();
 
         return new LambdaDisposable(() =>
@@ -44,10 +62,7 @@ public static partial class WMI
         try
         {
             var queryFormatted = query.ToString(WMIPropertyValueFormatter.Instance);
-            var mos = new ManagementObjectSearcher(scope, queryFormatted);
-            var managementObjects = await mos.GetAsync().ConfigureAwait(false);
-            var result = managementObjects.Select(mo => mo.Properties).Select(converter);
-            return result;
+            return await QueryAsync(scope, queryFormatted, mo => converter(mo.Properties)).ConfigureAwait(false);
         }
         catch (ManagementException ex)
         {
@@ -60,16 +75,7 @@ public static partial class WMI
         try
         {
             var queryFormatted = query.ToString(WMIPropertyValueFormatter.Instance);
-            var mos = new ManagementObjectSearcher(scope, queryFormatted);
-            var managementObjects = await mos.GetAsync().ConfigureAwait(false);
-            var managementObject = managementObjects.FirstOrDefault() ?? throw new InvalidOperationException("No results in query");
-
-            var mo = (ManagementObject)managementObject;
-            var methodParamsObject = mo.GetMethodParameters(methodName);
-            foreach (var pair in methodParams)
-                methodParamsObject[pair.Key] = pair.Value;
-
-            mo.InvokeMethod(methodName, methodParamsObject, new InvokeMethodOptions());
+            await InvokeFirstAsync<object?>(scope, queryFormatted, methodName, methodParams, null).ConfigureAwait(false);
         }
         catch (ManagementException ex)
         {
@@ -90,19 +96,7 @@ public static partial class WMI
         try
         {
             var queryFormatted = query.ToString(WMIPropertyValueFormatter.Instance);
-
-            var mos = new ManagementObjectSearcher(scope, queryFormatted);
-            var managementObjects = await mos.GetAsync().ConfigureAwait(false);
-            var managementObject = managementObjects.FirstOrDefault() ?? throw new InvalidOperationException("No results in query");
-
-            var mo = (ManagementObject)managementObject;
-            var methodParamsObject = mo.GetMethodParameters(methodName);
-            foreach (var pair in methodParams)
-                methodParamsObject[pair.Key] = pair.Value;
-
-            var resultProperties = mo.InvokeMethod(methodName, methodParamsObject, new InvokeMethodOptions());
-            var result = converter(resultProperties.Properties);
-            return result;
+            return await InvokeFirstAsync(scope, queryFormatted, methodName, methodParams, converter).ConfigureAwait(false);
         }
         catch (ManagementException ex)
         {
@@ -119,6 +113,63 @@ public static partial class WMI
             return default!;
         }
     }
+
+    private static Task<List<T>> QueryAsync<T>(string scope, string query, Func<ManagementBaseObject, T> selector) => Task.Run(() =>
+    {
+        using var mos = new ManagementObjectSearcher(scope, query);
+        using var managementObjects = mos.Get();
+
+        var result = new List<T>();
+        foreach (var managementObject in managementObjects)
+        {
+            try
+            {
+                result.Add(selector(managementObject));
+            }
+            finally
+            {
+                managementObject.Dispose();
+            }
+        }
+
+        return result;
+    });
+
+    private static Task<T> InvokeFirstAsync<T>(string scope, string query, string methodName, Dictionary<string, object> methodParams, Func<PropertyDataCollection, T>? converter) => Task.Run(() =>
+    {
+        using var mos = new ManagementObjectSearcher(scope, query);
+        using var managementObjects = mos.Get();
+
+        ManagementObject? target = null;
+        foreach (var managementObject in managementObjects)
+        {
+            if (target is null && managementObject is ManagementObject mo)
+                target = mo;
+            else
+                managementObject.Dispose();
+        }
+
+        if (target is null)
+            throw new InvalidOperationException("No results in query");
+
+        ManagementBaseObject? methodParamsObject = null;
+        ManagementBaseObject? resultObject = null;
+        try
+        {
+            methodParamsObject = target.GetMethodParameters(methodName);
+            foreach (var pair in methodParams)
+                methodParamsObject[pair.Key] = pair.Value;
+
+            resultObject = target.InvokeMethod(methodName, methodParamsObject, new InvokeMethodOptions());
+            return converter is null ? default! : converter(resultObject.Properties);
+        }
+        finally
+        {
+            resultObject?.Dispose();
+            methodParamsObject?.Dispose();
+            target.Dispose();
+        }
+    });
 
     private class WMIPropertyValueFormatter : IFormatProvider, ICustomFormatter
     {
