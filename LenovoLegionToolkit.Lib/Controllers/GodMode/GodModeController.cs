@@ -217,6 +217,42 @@ public class GodModeController(
     public async Task ApplyStateAsync()
         => await ApplyStateWithResultAsync().ConfigureAwait(false);
 
+    public async Task ApplyFanTableAsync()
+    {
+        await _applyLock.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var config = await GetConfigAsync().ConfigureAwait(false);
+            if (config.Platform == GodModePlatform.NonGaming)
+                return;
+
+            var statuses = await GetSoftwareStatusesAsync().ConfigureAwait(false);
+            if (await GetConflictingSoftwareAsync(config, statuses).ConfigureAwait(false) is { } software)
+            {
+                Log.Instance.Trace($"Can't apply fan table when {software} is running.");
+                return;
+            }
+
+            var (_, preset) = await GetActivePresetAsync().ConfigureAwait(false);
+            var fanFullSpeed = preset.FanFullSpeed ?? false;
+
+            if (config.Platform == GodModePlatform.LegacyLegion)
+            {
+                var fanTable = preset.FanTable ?? await GetDefaultFanTableAsync().ConfigureAwait(false);
+                await ApplyFanLegacyAsync(fanTable, fanFullSpeed).ConfigureAwait(false);
+            }
+            else if (preset.FanTable != null || fanFullSpeed)
+            {
+                var fanTable = preset.FanTable ?? await GetDefaultFanTableAsync().ConfigureAwait(false);
+                await ApplyFanSettingsAsync(config, fanTable, fanFullSpeed).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _applyLock.Release();
+        }
+    }
+
     public async Task<(GodModeApplyResult Result, SoftwareStatuses Software)> ApplyStateWithResultAsync(GodModeState? state = null)
     {
         await _applyLock.WaitAsync().ConfigureAwait(false);
@@ -237,6 +273,27 @@ public class GodModeController(
         {
             _applyLock.Release();
         }
+    }
+
+    private async Task<string?> GetConflictingSoftwareAsync(GodModePlatformConfiguration config, SoftwareStatuses statuses)
+    {
+        if (config.Platform == GodModePlatform.LegacyLegion)
+            return statuses.LegionZone == SoftwareStatus.Enabled ? "Legion Zone" : null;
+
+        if (statuses.Vantage == SoftwareStatus.Enabled)
+            return "Vantage";
+
+        if (config.Platform == GodModePlatform.Legion)
+        {
+            var mi = await GetMachineInformationAsync().ConfigureAwait(false);
+            if (mi.SmartFanVersion >= 8 && statuses.LegionSpace == SoftwareStatus.Enabled)
+                return "Legion Space";
+
+            if (statuses.LegionZone == SoftwareStatus.Enabled)
+                return "Legion Zone";
+        }
+
+        return null;
     }
 
     private async Task<GodModeApplyResult> ApplyStateLegacyAsync(SoftwareStatuses statuses)
@@ -354,33 +411,14 @@ public class GodModeController(
 
     private async Task<GodModeApplyResult> ApplyStateDataDrivenAsync(GodModePlatformConfiguration config, SoftwareStatuses statuses)
     {
-        var mi = await GetMachineInformationAsync().ConfigureAwait(false);
-
-        var (vantageStatus, legionSpaceStatus, legionZoneStatus) = statuses;
-
-        if (vantageStatus == SoftwareStatus.Enabled)
+        if (await GetConflictingSoftwareAsync(config, statuses).ConfigureAwait(false) is { } software)
         {
-            Log.Instance.Trace($"Can't correctly apply state when Vantage is running.");
+            Log.Instance.Trace($"Can't correctly apply state when {software} is running.");
             return GodModeApplyResult.SoftwareConflict;
         }
 
-        if (config.Platform == GodModePlatform.Legion)
-        {
-            if (mi.SmartFanVersion >= 8)
-            {
-                if (legionSpaceStatus == SoftwareStatus.Enabled)
-                {
-                    Log.Instance.Trace($"Can't correctly apply state when Legion Space is running.");
-                    return GodModeApplyResult.SoftwareConflict;
-                }
-            }
-
-            if (legionZoneStatus == SoftwareStatus.Enabled)
-            {
-                Log.Instance.Trace($"Can't correctly apply state when Legion Zone is running.");
-                return GodModeApplyResult.SoftwareConflict;
-            }
-        }
+        var mi = await GetMachineInformationAsync().ConfigureAwait(false);
+        var (vantageStatus, _, _) = statuses;
 
         Log.Instance.Trace($"Applying state...");
 
