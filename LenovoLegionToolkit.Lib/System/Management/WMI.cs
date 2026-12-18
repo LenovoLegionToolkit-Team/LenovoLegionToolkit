@@ -140,13 +140,18 @@ public static partial class WMI
         using var mos = new ManagementObjectSearcher(scope, query);
         using var managementObjects = mos.Get();
 
+        // Like the previous FirstOrDefault(): take the first result and stop enumerating, so no further
+        // provider call can fail after the target is selected (which would skip its disposal below).
         ManagementObject? target = null;
         foreach (var managementObject in managementObjects)
         {
-            if (target is null && managementObject is ManagementObject mo)
+            if (managementObject is ManagementObject mo)
+            {
                 target = mo;
-            else
-                managementObject.Dispose();
+                break;
+            }
+
+            managementObject.Dispose();
         }
 
         if (target is null)
