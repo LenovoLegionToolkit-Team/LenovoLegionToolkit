@@ -53,11 +53,15 @@ public class InstanceStartedEventAutoAutoListener : AbstractAutoListener<Instanc
 
     private void Watcher_EventArrived(object sender, EventArrivedEventArgs e)
     {
+        // This fires for every process started on the machine. The event object holds native WMI memory
+        // (~240 KB) that the GC doesn't track, so release it right away. It must be ManagementBaseObject.Dispose():
+        // a using statement would call Component.Dispose(), which doesn't release it (see WMI.cs).
+        var newEvent = e.NewEvent;
         try
         {
-            var processId = Convert.ToInt32(e.NewEvent["ProcessID"]);
-            var parentProcessId = Convert.ToInt32(e.NewEvent["ParentProcessID"]);
-            var processName = (string)e.NewEvent["ProcessName"];
+            var processId = Convert.ToInt32(newEvent["ProcessID"]);
+            var parentProcessId = Convert.ToInt32(newEvent["ParentProcessID"]);
+            var processName = (string)newEvent["ProcessName"];
 
             var nameWithoutExt = Path.GetFileNameWithoutExtension(processName);
 
@@ -66,6 +70,10 @@ public class InstanceStartedEventAutoAutoListener : AbstractAutoListener<Instanc
         catch (Exception ex)
         {
             Log.Instance.Trace($"Error processing process start event.", ex);
+        }
+        finally
+        {
+            newEvent.Dispose();
         }
     }
 }
