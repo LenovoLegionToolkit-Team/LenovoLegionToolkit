@@ -573,6 +573,31 @@ public static class Devices
         }
     }
 
+    public static string? GetNvidiaGpuName(string? cachedInstanceId, out string? resolvedInstanceId)
+    {
+        resolvedInstanceId = cachedInstanceId;
+
+        try
+        {
+            if (TryLocatePresentNvidiaDevNode(cachedInstanceId, out var devInst, out var instanceId, out var absenceConfirmed))
+            {
+                resolvedInstanceId = instanceId;
+                return ReadDevNodeStringProperty(devInst, PInvoke.DEVPKEY_NAME)
+                    ?? ReadDevNodeStringProperty(devInst, PInvoke.DEVPKEY_Device_DeviceDesc);
+            }
+
+            if (absenceConfirmed)
+                resolvedInstanceId = null;
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"Failed to query NVIDIA GPU device name.", ex);
+            return null;
+        }
+    }
+
     private static unsafe bool TryLocatePresentNvidiaDevNode(string? cachedInstanceId, out uint devInst, out string? instanceId, out bool absenceConfirmed)
     {
         absenceConfirmed = false;
@@ -667,6 +692,26 @@ public static class Devices
             DEVICE_POWER_STATE.PowerDeviceD1 or DEVICE_POWER_STATE.PowerDeviceD2 or DEVICE_POWER_STATE.PowerDeviceD3 => NvidiaGpuKernelPowerState.LowPower,
             _ => NvidiaGpuKernelPowerState.Unknown
         };
+    }
+
+    private static string? ReadDevNodeStringProperty(uint devInst, in DEVPROPKEY propertyKey)
+    {
+        Span<byte> stackBuffer = stackalloc byte[512];
+        var size = (uint)stackBuffer.Length;
+        var res = PInvoke.CM_Get_DevNode_Property(devInst, propertyKey, out var propType, stackBuffer, ref size, 0);
+
+        Span<byte> buffer = stackBuffer;
+        if (res == CONFIGRET.CR_BUFFER_SMALL && size > 0)
+        {
+            buffer = new byte[size];
+            res = PInvoke.CM_Get_DevNode_Property(devInst, propertyKey, out propType, buffer, ref size, 0);
+        }
+
+        if (res != CONFIGRET.CR_SUCCESS || propType != DEVPROPTYPE.DEVPROP_TYPE_STRING || size == 0)
+            return null;
+
+        var value = Encoding.Unicode.GetString(buffer[..(int)size]).TrimEnd('\0');
+        return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 
     #endregion

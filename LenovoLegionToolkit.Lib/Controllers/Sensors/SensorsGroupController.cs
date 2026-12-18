@@ -78,6 +78,7 @@ public class SensorsGroupController : IDisposable
 
     private string _cachedCpuName = string.Empty;
     private (IHardware? Hardware, string? Name) _cachedGpuName;
+    private (string? InstanceId, string? Name) _cachedSleepingNvidiaGpuName;
 
     private readonly Lock _hardwareLock = new();
     private readonly Lock _configLock = new();
@@ -308,6 +309,7 @@ public class SensorsGroupController : IDisposable
     private void DiscoverHardware()
     {
         _cachedGpuName = default;
+        _cachedSleepingNvidiaGpuName = default;
 
         foreach (var provider in _allProviders)
         {
@@ -385,6 +387,22 @@ public class SensorsGroupController : IDisposable
         return name;
     }
 
+    private string? GetSleepingNvidiaGpuName()
+    {
+        var instanceId = Volatile.Read(ref _nvidiaGpuInstanceId);
+        if (!string.IsNullOrWhiteSpace(instanceId) && _cachedSleepingNvidiaGpuName.InstanceId == instanceId)
+            return _cachedSleepingNvidiaGpuName.Name;
+
+        var rawName = Devices.GetNvidiaGpuName(instanceId, out var resolvedId);
+        Volatile.Write(ref _nvidiaGpuInstanceId, resolvedId);
+
+        var stripped = string.IsNullOrWhiteSpace(rawName) ? null : StripName(rawName);
+        if (!string.IsNullOrWhiteSpace(resolvedId) && !string.IsNullOrWhiteSpace(stripped))
+            _cachedSleepingNvidiaGpuName = (resolvedId, stripped);
+
+        return stripped;
+    }
+
     #endregion
 
     #region GPU Selection
@@ -415,6 +433,12 @@ public class SensorsGroupController : IDisposable
         var selection = ResolveGpuSelection(preferIgpu);
         if (!selection.IsFallback)
         {
+            return;
+        }
+
+        if (!preferIgpu && _isDgpuConnected && !IsDgpuEjectInProgress() && GetSleepingNvidiaGpuName() is { } sleepingName)
+        {
+            Log.Instance.Trace($"Selected dGPU is sleeping — keeping inactive dGPU card instead of falling back to iGPU. [dGPU={sleepingName}]");
             return;
         }
 
@@ -482,14 +506,15 @@ public class SensorsGroupController : IDisposable
             var includesGpu = Includes(scope, HardwareUpdateScope.Gpu);
             var dgpuEjectInProgress = IsDgpuEjectInProgress();
             var gpuInactive = false;
+            var nvidiaKernelState = NvidiaGpuKernelPowerState.Unknown;
             if (includesGpu)
             {
                 await EnsureGpuControllerForSubscribersAsync().ConfigureAwait(false);
                 var gpuState = await _gpuController.GetLastKnownStateAsync().ConfigureAwait(false);
                 var instanceId = Volatile.Read(ref _nvidiaGpuInstanceId);
-                var kernelInactive = Devices.GetNvidiaGpuKernelPowerState(instanceId, out instanceId) != NvidiaGpuKernelPowerState.Active;
+                nvidiaKernelState = Devices.GetNvidiaGpuKernelPowerState(instanceId, out instanceId);
                 Volatile.Write(ref _nvidiaGpuInstanceId, instanceId);
-                gpuInactive = IsGpuInActive(gpuState) || dgpuEjectInProgress || kernelInactive;
+                gpuInactive = IsGpuInActive(gpuState) || dgpuEjectInProgress || nvidiaKernelState != NvidiaGpuKernelPowerState.Active;
             }
 
             await Task.Run(() =>
@@ -531,7 +556,21 @@ public class SensorsGroupController : IDisposable
                         string? gpuName = null;
                         IReadOnlyDictionary<SensorItem, float> gpuValues = new Dictionary<SensorItem, float>();
 
-                        if (_gpuProvider.IsAvailable && Includes(scope, HardwareUpdateScope.Gpu))
+                        var sleepingNvidiaName = !settings.SelectedGpuIsIgpu
+                            && Includes(scope, HardwareUpdateScope.Gpu)
+                            && _gpuProvider.DgpuHardware is null
+                            && _isDgpuConnected
+                            && !dgpuEjectInProgress
+                            && nvidiaKernelState != NvidiaGpuKernelPowerState.NotPresent
+                            ? GetSleepingNvidiaGpuName()
+                            : null;
+
+                        if (sleepingNvidiaName is not null)
+                        {
+                            gpuName = sleepingNvidiaName;
+                            gpuValues = GpuSensorProvider.ReadInactive();
+                        }
+                        else if (_gpuProvider.IsAvailable && Includes(scope, HardwareUpdateScope.Gpu))
                         {
                             var selection = ResolveGpuSelection(settings.SelectedGpuIsIgpu);
                             gpuName = GetGpuName(selection.Hardware);
@@ -847,8 +886,12 @@ public class SensorsGroupController : IDisposable
                 _computer = null;
             }
             _hardwareInitialized = false;
+            _cachedGpuName = default;
+            _cachedSleepingNvidiaGpuName = default;
         }
+        Volatile.Write(ref _nvidiaGpuInstanceId, null);
         _initSemaphore.Dispose();
+        _gpuOwnershipGate.Dispose();
         GC.SuppressFinalize(this);
     }
 }
