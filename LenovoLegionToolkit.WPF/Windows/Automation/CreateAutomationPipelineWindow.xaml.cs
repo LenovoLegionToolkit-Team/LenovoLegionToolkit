@@ -91,8 +91,8 @@ public partial class CreateAutomationPipelineWindow
         new ExternalDisplayDisconnectedAutomationPipelineTrigger(),
         new WiFiConnectedAutomationPipelineTrigger([]),
         new WiFiDisconnectedAutomationPipelineTrigger(),
-        new TimeAutomationPipelineTrigger(false, false, TimeExtensions.UtcNow, Enum.GetValues<DayOfWeek>()),
-        new TimeRangeAutomationPipelineTrigger(false, false, TimeExtensions.UtcNow, TimeExtensions.UtcNow, Enum.GetValues<DayOfWeek>()),
+        new TimeAutomationPipelineTrigger(false, false, TimeExtensions.LocalNow, Enum.GetValues<DayOfWeek>()),
+        new TimeRangeAutomationPipelineTrigger(false, false, TimeExtensions.LocalNow, TimeExtensions.LocalNow, Enum.GetValues<DayOfWeek>()),
         new PeriodicAutomationPipelineTrigger(TimeSpan.FromMinutes(1)),
         new OnStartupAutomationPipelineTrigger(),
         new OnResumeAutomationPipelineTrigger()

@@ -37,5 +37,5 @@ public class TimeAutoListener : AbstractAutoListener<TimeAutoListener.ChangedEve
         return Task.CompletedTask;
     }
 
-    private void Timer_Elapsed(object? sender, ElapsedEventArgs e) => RaiseChanged(new ChangedEventArgs(TimeExtensions.UtcNow, DateTime.UtcNow.DayOfWeek));
+    private void Timer_Elapsed(object? sender, ElapsedEventArgs e) => RaiseChanged(new ChangedEventArgs(TimeExtensions.LocalNow, DateTime.Now.DayOfWeek));
 }

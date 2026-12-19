@@ -34,7 +34,7 @@ public class TimeAutomationPipelineTrigger(bool isSunrise, bool isSunset, Time? 
 
     public async Task<bool> IsMatchingState()
     {
-        var now = DateTime.UtcNow;
+        var now = DateTime.Now;
         var time = new Time(now.Hour, now.Minute, now.Second);
         var day = now.DayOfWeek;
 

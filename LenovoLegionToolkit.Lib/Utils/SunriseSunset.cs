@@ -13,7 +13,7 @@ public class SunriseSunset(SunriseSunsetSettings settings, HttpClientFactory htt
     {
         var (sunrise, sunset) = (settings.Store.Sunrise, settings.Store.Sunset);
         if (settings.Store.LastCheckDateTime == DateTime.Today && sunrise is not null && sunset is not null)
-            return (sunrise, sunset);
+            return (UtcToLocal(sunrise.Value), UtcToLocal(sunset.Value));
 
         var coordinate = await GetGeoLocationAsync(token).ConfigureAwait(false);
 
@@ -27,7 +27,16 @@ public class SunriseSunset(SunriseSunsetSettings settings, HttpClientFactory htt
         settings.Store.Sunset = sunset;
         settings.SynchronizeStore();
 
-        return (sunrise, sunset);
+        return sunrise is null || sunset is null
+            ? (null, null)
+            : (UtcToLocal(sunrise.Value), UtcToLocal(sunset.Value));
+    }
+
+    private static Time UtcToLocal(Time utcTime)
+    {
+        var utc = DateTime.SpecifyKind(DateTime.UtcNow.Date.AddSeconds(utcTime.TotalSeconds), DateTimeKind.Utc);
+        var local = utc.ToLocalTime();
+        return new Time(local.Hour, local.Minute, local.Second);
     }
 
     private async Task<Coordinate?> GetGeoLocationAsync(CancellationToken token)

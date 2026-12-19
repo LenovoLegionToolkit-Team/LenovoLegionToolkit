@@ -43,7 +43,7 @@ public partial class TimeRangeAutomationPipelineTriggerTabItemContent : IAutomat
         _sunsetToSunriseRadioButton.IsChecked = _isSunsetToSunrise;
 
         var startLocal = _startTime is not null
-            ? DateTimeExtensions.UtcFrom(_startTime.Value.Hour, _startTime.Value.Minute, _startTime.Value.Second).ToLocalTime()
+            ? DateTimeExtensions.LocalFrom(_startTime.Value.Hour, _startTime.Value.Minute, _startTime.Value.Second)
             : DateTime.Now;
 
         _startTimePickerHours.Value = startLocal.Hour;
@@ -51,7 +51,7 @@ public partial class TimeRangeAutomationPipelineTriggerTabItemContent : IAutomat
         _startTimePickerSeconds.Value = startLocal.Second;
 
         var endLocal = _endTime is not null
-            ? DateTimeExtensions.UtcFrom(_endTime.Value.Hour, _endTime.Value.Minute, _endTime.Value.Second).ToLocalTime()
+            ? DateTimeExtensions.LocalFrom(_endTime.Value.Hour, _endTime.Value.Minute, _endTime.Value.Second)
             : DateTime.Now.AddHours(1);
 
         _endTimePickerHours.Value = endLocal.Hour;
@@ -96,10 +96,7 @@ public partial class TimeRangeAutomationPipelineTriggerTabItemContent : IAutomat
         var endMinute = (int?)_endTimePickerMinutes.Value ?? 0;
         var endSecond = (int?)_endTimePickerSeconds.Value ?? 0;
 
-        var startUtc = DateTimeExtensions.LocalFrom(startHour, startMinute, startSecond).ToUniversalTime();
-        var endUtc = DateTimeExtensions.LocalFrom(endHour, endMinute, endSecond).ToUniversalTime();
-
-        return (new Time(startUtc.Hour, startUtc.Minute, startUtc.Second), new Time(endUtc.Hour, endUtc.Minute, endUtc.Second));
+        return (new Time(startHour, startMinute, startSecond), new Time(endHour, endMinute, endSecond));
     }
 
     private DayOfWeek[] GetSelectedDays()

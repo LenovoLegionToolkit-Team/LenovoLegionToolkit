@@ -436,7 +436,7 @@ public class AutomationPipelineControl : UserControl
                 result += $" | {Resource.AutomationPipelineControl_SubtitlePart_AtSunset}";
             if (tt.Time is not null)
             {
-                var local = DateTimeExtensions.UtcFrom(tt.Time.Value.Hour, tt.Time.Value.Minute, tt.Time.Value.Second).ToLocalTime();
+                var local = DateTimeExtensions.LocalFrom(tt.Time.Value.Hour, tt.Time.Value.Minute, tt.Time.Value.Second);
                 if (tt.Days.IsEmpty() || tt.Days.OrderBy(x => x).SequenceEqual(Enum.GetValues<DayOfWeek>()))
                 {
                     result += $" | {string.Format(Resource.AutomationPipelineControl_SubtitlePart_AtTime, local.Hour, local.Minute, local.Second)}";
@@ -457,8 +457,8 @@ public class AutomationPipelineControl : UserControl
                 result += $" | {Resource.TimeRangeAutomationPipelineTriggerTabItemContent_SunsetToSunrise}";
             if (trt.StartTime is not null && trt.EndTime is not null)
             {
-                var startLocal = DateTimeExtensions.UtcFrom(trt.StartTime.Value.Hour, trt.StartTime.Value.Minute, trt.StartTime.Value.Second).ToLocalTime();
-                var endLocal = DateTimeExtensions.UtcFrom(trt.EndTime.Value.Hour, trt.EndTime.Value.Minute, trt.EndTime.Value.Second).ToLocalTime();
+                var startLocal = DateTimeExtensions.LocalFrom(trt.StartTime.Value.Hour, trt.StartTime.Value.Minute, trt.StartTime.Value.Second);
+                var endLocal = DateTimeExtensions.LocalFrom(trt.EndTime.Value.Hour, trt.EndTime.Value.Minute, trt.EndTime.Value.Second);
                 var timeRangeStr = $"{startLocal:HH:mm:ss} - {endLocal:HH:mm:ss}";
                 if (trt.Days.IsEmpty() || trt.Days.OrderBy(x => x).SequenceEqual(Enum.GetValues<DayOfWeek>()))
                 {
