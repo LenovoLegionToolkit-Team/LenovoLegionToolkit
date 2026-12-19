@@ -248,6 +248,7 @@ public static partial class Compatibility
                 SupportsAIMode = await GetSupportsAIModeAsync().ConfigureAwait(false),
                 SupportsBootLogoChange = GetSupportBootLogoChange(),
                 SupportsITSMode = GetSupportITSMode(model),
+                SupportBiosSettings = await GetSupportBiosSettings().ConfigureAwait(false),
                 HasQuietToPerformanceModeSwitchingBug = GetHasQuietToPerformanceModeSwitchingBug(biosVersion),
                 HasGodModeToOtherModeSwitchingBug = GetHasGodModeToOtherModeSwitchingBug(biosVersion),
                 IsExcludedFromLenovoLighting = GetIsExcludedFromLenovoLighting(biosVersion, generation, legionSeries),
@@ -600,6 +601,11 @@ public static partial class Compatibility
             || lower.Contains("Motobook", StringComparison.OrdinalIgnoreCase)
             || lower.Contains("XiaoXin", StringComparison.OrdinalIgnoreCase)
             || lower.Contains("YOGA", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async static Task<bool> GetSupportBiosSettings()
+    {
+        return await WMI.LenovoReportDirectBiosData.ExistsAsync().ConfigureAwait(false);
     }
 
     private static int GetMachineGeneration(string model)

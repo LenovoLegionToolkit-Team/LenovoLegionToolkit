@@ -167,6 +167,43 @@ public readonly struct DiscreteCapability(CapabilityID id, int value)
     public int Value { get; } = value;
 }
 
+public readonly struct DirectBiosOption(string name, string help, int value)
+{
+    public string Name { get; } = name;
+    public string Help { get; } = help;
+    public int Value { get; } = value;
+}
+
+public readonly struct DirectBiosSetting(
+    int setupId,
+    string name,
+    string help,
+    int languageId,
+    int rebootFlag,
+    DirectBiosDiscreteData discreteData,
+    int defaultNum,
+    int minValue,
+    int maxValue,
+    int step,
+    int dependOnId,
+    int dependOnValue,
+    DirectBiosOption[] options)
+{
+    public int SetupId { get; } = setupId;
+    public string Name { get; } = name;
+    public string Help { get; } = help;
+    public int LanguageId { get; } = languageId;
+    public int RebootFlag { get; } = rebootFlag;
+    public DirectBiosDiscreteData DiscreteData { get; } = discreteData;
+    public int DefaultNum { get; } = defaultNum;
+    public int MinValue { get; } = minValue;
+    public int MaxValue { get; } = maxValue;
+    public int Step { get; } = step;
+    public int DependOnId { get; } = dependOnId;
+    public int DependOnValue { get; } = dependOnValue;
+    public DirectBiosOption[] Options { get; } = options;
+}
+
 
 public struct Device(
     string name,
@@ -631,6 +668,7 @@ public readonly struct MachineInformation
         public bool SupportsAIMode { get; init; }
         public bool SupportsBootLogoChange { get; init; }
         public bool SupportsITSMode { get; init; }
+        public bool SupportBiosSettings { get; init; }
         public bool HasAlternativeFullSpectrumLayout { get; init; }
         public bool HasGodModeToOtherModeSwitchingBug { get; init; }
         public bool HasQuietToPerformanceModeSwitchingBug { get; init; }

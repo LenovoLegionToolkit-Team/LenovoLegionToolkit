@@ -97,7 +97,8 @@ public enum CapabilityID
     ExtraSystemCurrentFanSpeed = 0x04030005,
     MotherboardCurrentTemperature = 0x05010000,
     CpuCurrentTemperature = 0x05040000,
-    GpuCurrentTemperature = 0x05050000
+    GpuCurrentTemperature = 0x05050000,
+    SupportBiosSettings = 0x0D010000,
 }
 
 public enum CPUOverclockingID
@@ -143,6 +144,13 @@ public enum CustomSpecialKey
     Default,
     [Display(ResourceType = typeof(Resource), Name = "CustomSpecialKey_Custom")]
     Custom
+}
+
+public enum DirectBiosDiscreteData
+{
+    Slider = 0,
+    Select = 1,
+    Switch = 3
 }
 
 [Flags]
