@@ -13,6 +13,15 @@ public static class TimeExtensions
         }
     }
 
+    public static Time LocalNow
+    {
+        get
+        {
+            var localNow = DateTime.Now;
+            return new(localNow.Hour, localNow.Minute, localNow.Second);
+        }
+    }
+
     public static bool IsBetween(this Time current, Time start, Time end)
     {
         if (start <= end)
