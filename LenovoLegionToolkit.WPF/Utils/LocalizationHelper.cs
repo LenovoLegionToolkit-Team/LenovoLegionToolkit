@@ -35,6 +35,7 @@ public static class LocalizationHelper
         new("hu"),
         new("it"),
         new("ja"),
+        new("ko"),
         new("lv"),
         new("nl-nl"),
         new("pl"),
