@@ -118,137 +118,137 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="ACAdapterConnectedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When AC power adapter is connected</value>
+    <value>AC 전원 어댑터가 연결되었을 때</value>
   </data>
   <data name="ACAdapterDisconnectedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When AC power adapter is disconnected</value>
+    <value>AC 전원 어댑터가 분리되었을 때</value>
   </data>
   <data name="AutomationPipeline_Warning_GPU_OC" xml:space="preserve">
-    <value>Warning: Cannot overclock a deactivated GPU. The Overclock step will fail.</value>
+    <value>경고: 비활성화된 GPU는 오버클럭할 수 없습니다. 오버클럭 단계가 실패합니다.</value>
   </data>
   <data name="AutomationPipeline_Warning_HDR" xml:space="preserve">
-    <value>Warning: Windows HDR locks screen brightness. Brightness settings applied after HDR are ignored.</value>
+    <value>경고: Windows HDR은 화면 밝기를 고정합니다. HDR 이후 적용되는 밝기 설정은 무시됩니다.</value>
   </data>
   <data name="AutomationPipeline_Warning_Hybrid_Mode" xml:space="preserve">
-    <value>Warning: Changing Hybrid Mode to dGPU Mode forces a system reboot. This must be the last step.</value>
+    <value>경고: 하이브리드 모드를 dGPU 모드로 변경하면 시스템이 강제로 재부팅됩니다. 반드시 마지막 단계여야 합니다.</value>
   </data>
   <data name="AutomationPipeline_Warning_Power_Mode_Fan" xml:space="preserve">
-    <value>Warning: Power Mode resets Fan Speed. Run the Power Mode step first.</value>
+    <value>경고: 전원 모드는 팬 속도를 초기화합니다. 전원 모드 단계를 먼저 실행하세요.</value>
   </data>
   <data name="AutomationPipeline_Warning_Power_Mode_Visual" xml:space="preserve">
-    <value>Warning: Power Mode resets Brightness and Refresh Rate. Run the Power Mode step first.</value>
+    <value>경고: 전원 모드는 밝기와 주사율을 초기화합니다. 전원 모드 단계를 먼저 실행하세요.</value>
   </data>
   <data name="AutomationPipeline_Warning_Resolution" xml:space="preserve">
-    <value>Warning: Changing Resolution resets Refresh Rate. Run the Resolution step first.</value>
+    <value>경고: 해상도를 변경하면 주사율이 초기화됩니다. 해상도 단계를 먼저 실행하세요.</value>
   </data>
   <data name="BatteryPercentageAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When battery percentage</value>
+    <value>배터리 잔량이 일정 수준일 때</value>
   </data>
   <data name="DeactivateGPUAutomationStepState_KillApps" xml:space="preserve">
-    <value>Kill apps</value>
+    <value>앱 종료</value>
   </data>
   <data name="DeactivateGPUAutomationStepState_RestartGPU" xml:space="preserve">
-    <value>Restart GPU</value>
+    <value>GPU 재시작</value>
   </data>
   <data name="DeactivateGpuQuickAction_Title" xml:space="preserve">
-    <value>Deactivate GPU</value>
+    <value>GPU 비활성화</value>
     <comment>The display name of the default Quick Action that is presented to the user upon first installation.</comment>
   </data>
   <data name="Delay_Second" xml:space="preserve">
-    <value>{0} second</value>
+    <value>{0}초</value>
   </data>
   <data name="Delay_Second_Many" xml:space="preserve">
-    <value>{0} seconds</value>
+    <value>{0}초</value>
   </data>
   <data name="DeviceConnectedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When device is connected</value>
+    <value>장치가 연결되었을 때</value>
   </data>
   <data name="DeviceDisconnectedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When device is disconnected</value>
+    <value>장치가 분리되었을 때</value>
   </data>
   <data name="DisplayOffAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When displays turn off</value>
+    <value>디스플레이가 꺼졌을 때</value>
   </data>
   <data name="DisplayOnAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When displays turn on</value>
+    <value>디스플레이가 켜졌을 때</value>
   </data>
   <data name="ExternalDisplayConnectedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When external display is connected</value>
+    <value>외부 디스플레이가 연결되었을 때</value>
   </data>
   <data name="ExternalDisplayDisconnectedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When external display is disconnected</value>
+    <value>외부 디스플레이가 분리되었을 때</value>
   </data>
   <data name="GamesAreRunningAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When game is running</value>
+    <value>게임이 실행 중일 때</value>
   </data>
   <data name="GamesStopAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When game closes</value>
+    <value>게임이 종료되었을 때</value>
   </data>
   <data name="GodModePresetChangedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When Custom Mode preset changes</value>
+    <value>사용자 지정 모드 프리셋이 변경되었을 때</value>
   </data>
   <data name="HDROffAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When HDR turns off</value>
+    <value>HDR이 꺼졌을 때</value>
   </data>
   <data name="HDROnAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When HDR turns on</value>
+    <value>HDR이 켜졌을 때</value>
   </data>
   <data name="HybridModeAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When GPU Working Mode is changed</value>
+    <value>GPU 작동 모드가 변경되었을 때</value>
   </data>
   <data name="ITSModeAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When ITS Mode is changed</value>
+    <value>ITS 모드가 변경되었을 때</value>
   </data>
   <data name="LidClosedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>Lid closed</value>
+    <value>덮개를 닫았을 때</value>
   </data>
   <data name="LidOpenedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>Lid opened</value>
+    <value>덮개를 열었을 때</value>
   </data>
   <data name="LowWattageACAdapterConnectedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When low wattage AC power adapter is connected</value>
+    <value>저전력 AC 전원 어댑터가 연결되었을 때</value>
   </data>
   <data name="OnResumeAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>On resume</value>
+    <value>절전 해제 시</value>
   </data>
   <data name="OnStartupAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>On startup</value>
+    <value>시작 시</value>
   </data>
   <data name="PeriodicActionPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>Periodic action</value>
+    <value>주기적 작업</value>
     <comment>The display name of the periodic automation action.</comment>
   </data>
   <data name="PowerModeAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When Power Mode is changed</value>
+    <value>전원 모드가 변경되었을 때</value>
   </data>
   <data name="ProcessesAreRunningAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When app starts</value>
+    <value>앱이 시작될 때</value>
   </data>
   <data name="ProcessesStopRunningAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When app closes</value>
+    <value>앱이 종료될 때</value>
   </data>
   <data name="SessionLockAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>Session locked</value>
+    <value>세션이 잠겼을 때</value>
   </data>
   <data name="SessionUnlockAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>Session unlocked</value>
+    <value>세션 잠금이 해제되었을 때</value>
   </data>
   <data name="TimeAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>At specified time</value>
+    <value>지정된 시간에</value>
   </data>
   <data name="TimeRangeAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>Within time range</value>
+    <value>지정된 시간 범위 내에</value>
   </data>
   <data name="UserInactivityAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When user becomes inactive</value>
+    <value>사용자가 비활성 상태가 되었을 때</value>
   </data>
   <data name="UserInactivityAutomationPipelineTrigger_DisplayName_Zero" xml:space="preserve">
-    <value>When user becomes active</value>
+    <value>사용자가 활성 상태가 되었을 때</value>
   </data>
   <data name="WiFiConnectedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When Wi-Fi is connected</value>
+    <value>Wi-Fi가 연결되었을 때</value>
   </data>
   <data name="WiFiDisconnectedAutomationPipelineTrigger_DisplayName" xml:space="preserve">
-    <value>When Wi-Fi is disconnected</value>
+    <value>Wi-Fi가 연결 해제되었을 때</value>
   </data>
 </root>
