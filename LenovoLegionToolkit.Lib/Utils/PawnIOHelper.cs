@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.ServiceProcess;
+using System.Threading;
 using System.Threading.Tasks;
 using LenovoLegionToolkit.Lib;
 using LenovoLegionToolkit.Lib.Settings;
@@ -27,6 +28,7 @@ public static class PawnIOHelper
     private const int STATE_CACHE_MS = 10_000;
     private static PawnIOState? _cachedState;
     private static long _cachedStateTick;
+    private static int _dialogShowing;
 
     public static Version RequiredPawnIOVersion => MinimumPawnIOVersion;
 
@@ -45,18 +47,30 @@ public static class PawnIOHelper
             return;
         }
 
-        bool userClickedYes = await RequestShowDialogAsync.Invoke(state).ConfigureAwait(false);
-
-        if (userClickedYes)
+        if (Interlocked.CompareExchange(ref _dialogShowing, 1, 0) != 0)
         {
-            OpenPawnIODownloadPage();
             return;
         }
 
-        if (disableHardwareSensors)
+        try
         {
-            ApplicationSettings.Store.EnableHardwareSensors = false;
-            ApplicationSettings.SynchronizeStore();
+            bool userClickedYes = await RequestShowDialogAsync.Invoke(state).ConfigureAwait(false);
+
+            if (userClickedYes)
+            {
+                OpenPawnIODownloadPage();
+                return;
+            }
+
+            if (disableHardwareSensors)
+            {
+                ApplicationSettings.Store.EnableHardwareSensors = false;
+                ApplicationSettings.SynchronizeStore();
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _dialogShowing, 0);
         }
     }
 
