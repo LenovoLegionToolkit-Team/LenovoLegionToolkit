@@ -20,6 +20,8 @@ using LenovoLegionToolkit.Lib.Utils;
 using LenovoLegionToolkit.WPF.Extensions;
 using LenovoLegionToolkit.WPF.Resources;
 using Microsoft.Win32;
+using Windows.Win32;
+using Windows.Win32.Foundation;
 using WpfScreenHelper;
 
 namespace LenovoLegionToolkit.WPF.Windows.Osd;
@@ -70,6 +72,8 @@ public abstract class OsdWindowBase : Window
     private bool _fpsMonitoringStarted;
     private bool _hasLenovoController;
     private bool _wasVisibleBeforeLock;
+    private HWND _lastForeground;
+    private bool _desktopInForeground;
 
     private int VisibleSystemFanCount { get; set; }
     protected HashSet<OsdItem> _activeItems = [];
@@ -168,6 +172,39 @@ public abstract class OsdWindowBase : Window
             source.RemoveHook(WindowExtensions.WndProcHook);
             source.AddHook(WindowExtensions.WndProcHook);
         }
+
+        ApplyWindowLayer();
+    }
+
+    internal void ApplyWindowLayer()
+    {
+        Topmost = _OsdSettings.Store.AlwaysOnTop;
+        if (Topmost)
+        {
+            this.EscalateZBand();
+            return;
+        }
+
+        _lastForeground = HWND.Null;
+        _desktopInForeground = false;
+        this.PlaceOnDesktop(HWND.Null);
+        UpdateDesktopPosition();
+    }
+
+    private void UpdateDesktopPosition()
+    {
+        var foreground = PInvoke.GetForegroundWindow();
+        if (foreground != _lastForeground)
+        {
+            _lastForeground = foreground;
+            var wasDesktop = _desktopInForeground;
+            _desktopInForeground = WindowExtensions.IsDesktopWindow(foreground);
+            if (wasDesktop && !_desktopInForeground)
+                this.PlaceOnDesktop(HWND.Null);
+        }
+
+        if (_desktopInForeground)
+            this.PlaceOnDesktop(foreground);
     }
 
     private void OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -428,6 +465,9 @@ public abstract class OsdWindowBase : Window
         _warningBrush = (Brush)converter.ConvertFromString(_OsdSettings.Store.WarningColor)!;
         _criticalBrush = (Brush)converter.ConvertFromString(_OsdSettings.Store.CriticalColor)!;
 
+        if (Topmost != _OsdSettings.Store.AlwaysOnTop)
+            ApplyWindowLayer();
+
         this.SetClickThrough(_OsdSettings.Store.IsLocked);
 
         if (SavedPosition is null)
@@ -507,7 +547,7 @@ public abstract class OsdWindowBase : Window
         }
 
         CheckAndUpdateFpsMonitoring();
-        this.EscalateZBand();
+        ApplyWindowLayer();
     }
 
     protected void UpdateSystemFans(IReadOnlyList<FanData> fans)
@@ -766,6 +806,9 @@ public abstract class OsdWindowBase : Window
                 var loopStart = DateTime.Now;
                 try
                 {
+                    if (!Topmost)
+                        UpdateDesktopPosition();
+
                     await RefreshSensorsDataAsync(token);
                 }
                 catch (OperationCanceledException) { break; }

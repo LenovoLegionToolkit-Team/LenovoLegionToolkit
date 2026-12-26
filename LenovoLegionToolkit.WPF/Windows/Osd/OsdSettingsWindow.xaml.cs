@@ -53,6 +53,7 @@ public partial class OsdSettingsWindow
         _osdCornerRadiusBottomSlider.Value = _OsdSettings.Store.CornerRadiusBottom;
         _cornerRadiusValueText.Text = $"{_OsdSettings.Store.CornerRadiusTop} / {_OsdSettings.Store.CornerRadiusBottom}";
 
+        _osdAlwaysOnTop.IsChecked = _OsdSettings.Store.AlwaysOnTop;
         _osdLockPosition.IsChecked = _OsdSettings.Store.IsLocked;
 
         try
@@ -364,6 +365,16 @@ public partial class OsdSettingsWindow
 
         _OsdSettings.Store.CornerRadiusBottom = (int)_osdCornerRadiusBottomSlider.Value;
         _cornerRadiusValueText.Text = $"{(int)_osdCornerRadiusTopSlider.Value} / {(int)_osdCornerRadiusBottomSlider.Value}";
+        _OsdSettings.SynchronizeStore();
+        MessagingCenter.Publish(new OsdAppearanceChangedMessage());
+    }
+
+    private void OsdAlwaysOnTop_CheckedOrUnchecked(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing || !IsLoaded)
+            return;
+
+        _OsdSettings.Store.AlwaysOnTop = _osdAlwaysOnTop.IsChecked == true;
         _OsdSettings.SynchronizeStore();
         MessagingCenter.Publish(new OsdAppearanceChangedMessage());
     }

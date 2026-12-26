@@ -20,6 +20,7 @@ public class OsdSettings() : AbstractSettings<OsdSettings.OsdSettingsStore>("osd
         public int FontSize { get; set; } = 12;
         public int CornerRadiusTop { get; set; } = 6;
         public int CornerRadiusBottom { get; set; } = 6;
+        public bool AlwaysOnTop { get; set; } = true;
         public bool IsLocked { get; set; } = false;
         public OsdPosition? PanelPosition { get; set; }
         public OsdPosition? BarPosition { get; set; }
