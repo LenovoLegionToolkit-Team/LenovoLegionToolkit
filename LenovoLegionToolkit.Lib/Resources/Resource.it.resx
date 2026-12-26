@@ -219,44 +219,59 @@
   <data name="GB" xml:space="preserve">
     <value>GB</value>
   </data>
-  <data name="GPUController_GC6_Blocker_Acpi" xml:space="preserve">
-    <value>ACPI</value>
+  <data name="GPUController_Coproc_Blocker_ActiveResources" xml:space="preserve">
+    <value>Apps holding GPU resources</value>
   </data>
-  <data name="GPUController_GC6_Blocker_Audio" xml:space="preserve">
-    <value>Audio attivo</value>
+  <data name="GPUController_Coproc_Blocker_DeviceCheck" xml:space="preserve">
+    <value>Device scan active</value>
   </data>
-  <data name="GPUController_GC6_Blocker_BusScan" xml:space="preserve">
-    <value>Scansione bus</value>
+  <data name="GPUController_Coproc_Blocker_DisplayActive" xml:space="preserve">
+    <value>Display output active</value>
   </data>
-  <data name="GPUController_GC6_Blocker_CpuSharedSurface" xml:space="preserve">
-    <value>Memoria condivisa CPU</value>
+  <data name="GPUController_Coproc_Blocker_DriverBusy" xml:space="preserve">
+    <value>NVIDIA driver hold</value>
   </data>
-  <data name="GPUController_GC6_Blocker_Display" xml:space="preserve">
-    <value>Schermo attivo</value>
+  <data name="GPUController_Coproc_Blocker_DriverNotReady" xml:space="preserve">
+    <value>Preparing GPU for sleep</value>
   </data>
-  <data name="GPUController_GC6_Blocker_DriverHold" xml:space="preserve">
-    <value>Driver bloccato</value>
+  <data name="GPUController_Coproc_Blocker_DriverQuery" xml:space="preserve">
+    <value>App polling GPU driver</value>
   </data>
-  <data name="GPUController_GC6_Blocker_HybridGraphics" xml:space="preserve">
-    <value>Grafica ibrida</value>
+  <data name="GPUController_Coproc_Blocker_GraphicsDriverHold" xml:space="preserve">
+    <value>Windows graphics driver hold</value>
   </data>
-  <data name="GPUController_GC6_Blocker_PowerEvent" xml:space="preserve">
-    <value>Evento di alimentazione</value>
+  <data name="GPUController_Coproc_Blocker_PerfBoost" xml:space="preserve">
+    <value>Display or boost event</value>
   </data>
-  <data name="GPUController_GC6_Blocker_ResourceLock" xml:space="preserve">
-    <value>Blocco risorse</value>
+  <data name="GPUController_Coproc_Blocker_Peripheral" xml:space="preserve">
+    <value>HDMI/DP audio or device active</value>
   </data>
-  <data name="GPUController_GC6_Blocker_SoftwareDisabled" xml:space="preserve">
-    <value>Software disabilitato</value>
+  <data name="GPUController_Coproc_Blocker_PipelineActive" xml:space="preserve">
+    <value>3D or compute activity</value>
   </data>
-  <data name="GPUController_GC6_NoSbiosSupport" xml:space="preserve">
-    <value>SBIOS non supporta GC6 sleep</value>
+  <data name="GPUController_Coproc_Blocker_PowerBudget" xml:space="preserve">
+    <value>App querying power or memory</value>
   </data>
-  <data name="GPUController_GC6_NoVbiosSupport" xml:space="preserve">
-    <value>VBIOS non supporta GC6 sleep</value>
+  <data name="GPUController_Coproc_Blocker_PowerPolicy" xml:space="preserve">
+    <value>Power plan blocking sleep</value>
   </data>
-  <data name="GPUController_GC6_SleepBlocked" xml:space="preserve">
-    <value>Sospensione bloccata ({0})</value>
+  <data name="GPUController_Coproc_Blocker_PowerTransition" xml:space="preserve">
+    <value>Switching power state</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_WakeCooldown" xml:space="preserve">
+    <value>Idle cooldown timer</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_WakeLock" xml:space="preserve">
+    <value>Driver holding GPU awake</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_Workload" xml:space="preserve">
+    <value>GPU tasks active</value>
+  </data>
+  <data name="GPUController_Coproc_NoSleepSupport" xml:space="preserve">
+    <value>GPU sleep is not supported.</value>
+  </data>
+  <data name="GPUController_Coproc_SleepBlocked" xml:space="preserve">
+    <value>Sleep blocked ({0})</value>
   </data>
   <data name="GPUController_PoweredOff" xml:space="preserve">
     <value>Spento</value>

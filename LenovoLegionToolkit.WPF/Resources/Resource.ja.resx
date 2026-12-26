@@ -1024,6 +1024,9 @@
   <data name="DiscreteGPUControl_Processes" xml:space="preserve">
     <value>プロセス</value>
   </data>
+  <data name="DiscreteGPUControl_SystemProcesses" xml:space="preserve">
+    <value>System processes</value>
+  </data>
   <data name="DiscreteGPUControl_PStateApplyFailedMessage" xml:space="preserve">
     <value>The discrete GPU did not accept the selected performance state.</value>
   </data>
@@ -1489,6 +1492,12 @@ Do not proceed unless you possess the necessary technical expertise.</value>
   </data>
   <data name="GodModeSettingsWindow_GPU_TotalProcessingPowerTargetOnAcOffsetFromBaselineControl_Info" xml:space="preserve">
     <value>CPUの消費電力を制限することで温度を管理し、GPU側のサーマルヘッドルーム(冷却余裕)を最適化するのに役立ちます。</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Message" xml:space="preserve">
+    <value>The preset was saved, but the GPU power target could not be applied while the discrete GPU is inactive.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Title" xml:space="preserve">
+    <value>GPU power target not applied</value>
   </data>
   <data name="GodModeSettingsWindow_LegionSpaceWarning_Title" xml:space="preserve">
     <value>Legion Spaceまたはそのサービスが実行されている場合、カスタムモード設定は正しく適用されません。</value>

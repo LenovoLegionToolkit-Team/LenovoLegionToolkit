@@ -1023,6 +1023,9 @@
   <data name="DiscreteGPUControl_Processes" xml:space="preserve">
     <value>العمليات</value>
   </data>
+  <data name="DiscreteGPUControl_SystemProcesses" xml:space="preserve">
+    <value>System processes</value>
+  </data>
   <data name="DiscreteGPUControl_PStateApplyFailedMessage" xml:space="preserve">
     <value>The discrete GPU did not accept the selected performance state.</value>
   </data>
@@ -1488,6 +1491,12 @@ Do not proceed unless you possess the necessary technical expertise.</value>
   </data>
   <data name="GodModeSettingsWindow_GPU_TotalProcessingPowerTargetOnAcOffsetFromBaselineControl_Info" xml:space="preserve">
     <value>Useful to cap CPU power consumption to manage temperatures and optimize thermal headroom for the GPU.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Message" xml:space="preserve">
+    <value>The preset was saved, but the GPU power target could not be applied while the discrete GPU is inactive.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Title" xml:space="preserve">
+    <value>GPU power target not applied</value>
   </data>
   <data name="GodModeSettingsWindow_LegionSpaceWarning_Title" xml:space="preserve">
     <value>لن يتم تطبيق إعدادات الوضع المخصصة بشكل صحيح عند تشغيل فضاء الفيلق أو خدماته.</value>

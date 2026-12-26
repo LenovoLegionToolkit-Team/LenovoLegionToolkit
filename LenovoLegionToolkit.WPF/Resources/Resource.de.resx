@@ -1023,6 +1023,9 @@ Ein Wechsel des Modus kann einen Neustart erfordern.</value>
   <data name="DiscreteGPUControl_Processes" xml:space="preserve">
     <value>Prozesse</value>
   </data>
+  <data name="DiscreteGPUControl_SystemProcesses" xml:space="preserve">
+    <value>System processes</value>
+  </data>
   <data name="DiscreteGPUControl_PStateApplyFailedMessage" xml:space="preserve">
     <value>Die dedizierte GPU hat den ausgewählten Performancemodus nicht akzeptiert.</value>
   </data>
@@ -1488,6 +1491,12 @@ Ernsthaft, seien Sie vorsichtig mit dieser Option!</value>
   </data>
   <data name="GodModeSettingsWindow_GPU_TotalProcessingPowerTargetOnAcOffsetFromBaselineControl_Info" xml:space="preserve">
     <value>Sinnvoll, um die CPU-Leistungsaufnahme zu begrenzen, die Temperaturen zu regulieren und den thermischen Spielraum für die GPU zu optimieren.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Message" xml:space="preserve">
+    <value>The preset was saved, but the GPU power target could not be applied while the discrete GPU is inactive.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Title" xml:space="preserve">
+    <value>GPU power target not applied</value>
   </data>
   <data name="GodModeSettingsWindow_LegionSpaceWarning_Title" xml:space="preserve">
     <value>Die Einstellungen des benutzerdefinierten Modus werden nicht korrekt angewendet, wenn Legion Space oder dessen Dienste ausgeführt werden.</value>

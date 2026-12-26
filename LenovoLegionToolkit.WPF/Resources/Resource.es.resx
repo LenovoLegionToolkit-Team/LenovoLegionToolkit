@@ -1024,6 +1024,9 @@ El cambio de modo puede requerir un reinicio.</value>
   <data name="DiscreteGPUControl_Processes" xml:space="preserve">
     <value>Procesos</value>
   </data>
+  <data name="DiscreteGPUControl_SystemProcesses" xml:space="preserve">
+    <value>System processes</value>
+  </data>
   <data name="DiscreteGPUControl_PStateApplyFailedMessage" xml:space="preserve">
     <value>La GPU discreta no ha aceptado el estado de rendimiento seleccionado.</value>
   </data>
@@ -1491,6 +1494,12 @@ En serio, ¡tenga cuidado con esta opción!</value>
   </data>
   <data name="GodModeSettingsWindow_GPU_TotalProcessingPowerTargetOnAcOffsetFromBaselineControl_Info" xml:space="preserve">
     <value>Resulta útil para limitar el consumo energético de la CPU con el fin de controlar las temperaturas y optimizar el margen térmico para la GPU.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Message" xml:space="preserve">
+    <value>The preset was saved, but the GPU power target could not be applied while the discrete GPU is inactive.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Title" xml:space="preserve">
+    <value>GPU power target not applied</value>
   </data>
   <data name="GodModeSettingsWindow_LegionSpaceWarning_Title" xml:space="preserve">
     <value>Los ajustes del modo personalizado no se aplicarán correctamente si Legion Space o sus servicios se están ejecutando.</value>
