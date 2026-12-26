@@ -36,6 +36,13 @@ public class HttpClientFactory
 
     public HttpClient Create() => new(CreateHandler(), true);
 
+    public HttpClient Create(DecompressionMethods decompression)
+    {
+        var handler = CreateHandler();
+        handler.AutomaticDecompression = decompression;
+        return new(handler, true);
+    }
+
     public void SetProxy(Uri? url, string? username, string? password, bool allowAllCerts)
     {
         _url = url;
