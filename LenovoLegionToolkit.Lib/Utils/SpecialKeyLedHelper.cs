@@ -28,8 +28,11 @@ public static class SpecialKeyLedHelper
             return false;
         }
 
-        _isSupported = await WMI.LenovoUtilityData.ExistsAsync().ConfigureAwait(false);
-        return _isSupported.Value;
+        var exists = await WMI.LenovoUtilityData.ExistsAsync().ConfigureAwait(false);
+        if (exists)
+            _isSupported = true;
+
+        return exists;
     }
 
     public static async Task<bool> SetLedAsync(SpecialKeyLedState state)
