@@ -133,7 +133,9 @@ public static partial class Compatibility
 
         { "83G0", LegionSeries.Legion_9 }, { "83EY", LegionSeries.Legion_9 },
 
-        { "83E1", LegionSeries.Legion_Go }
+        { "83E1", LegionSeries.Legion_Go },
+
+        { "21R0", LegionSeries.ThinkBook }
     };
 
     private static readonly (string Keyword, LegionSeries Series)[] ModelKeywordMap =

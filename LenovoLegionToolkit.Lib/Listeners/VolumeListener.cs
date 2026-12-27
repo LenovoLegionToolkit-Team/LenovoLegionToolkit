@@ -2,13 +2,18 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using LenovoLegionToolkit.Lib.SoftwareDisabler;
 using LenovoLegionToolkit.Lib.Utils;
 using NAudio.CoreAudioApi;
 using NAudio.CoreAudioApi.Interfaces;
 
 namespace LenovoLegionToolkit.Lib.Listeners;
 
-public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNotificationClient, IDisposable
+public class VolumeListener(
+    PowerStateListener powerStateListener,
+    SessionLockUnlockListener sessionLockUnlockListener,
+    FnKeysDisabler fnKeysDisabler)
+    : IListener<VolumeListener.ChangedEventArgs>, IMMNotificationClient, IDisposable
 {
     public class ChangedEventArgs(bool speakerMute) : EventArgs
     {
@@ -20,50 +25,35 @@ public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNot
     private readonly SemaphoreSlim _initLock = new(1, 1);
     private readonly object _muteStateLock = new();
     private MMDeviceEnumerator? _enumerator;
-    private MMDevice? _speakerDevice;
-    private bool _disposed;
 
+    private MMDevice? _speakerDevice;
+    private AudioEndpointVolume? _speakerVolume;
     private bool? _lastMuteState;
+
+    private MMDevice? _microphoneDevice;
+    private AudioEndpointVolume? _microphoneVolume;
+    private bool? _lastMicrophoneMuteState;
+
+    private bool _started;
+    private bool _disposed;
 
     public async Task StartAsync()
     {
+        if (_started || _disposed)
+            return;
+
         try
         {
             _enumerator = new MMDeviceEnumerator();
             _enumerator.RegisterEndpointNotificationCallback(this);
 
-            try
-            {
-                _speakerDevice = _enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
-            }
-            catch (Exception ex)
-            {
-                Log.Instance.Trace($"VolumeListener: GetDefaultAudioEndpoint failed on start: {ex.Message}, falling back to enumeration.");
-                _speakerDevice = _enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).FirstOrDefault();
-            }
+            powerStateListener.Changed += PowerStateListener_Changed;
+            sessionLockUnlockListener.Changed += SessionLockUnlockListener_Changed;
+            fnKeysDisabler.OnRefreshed += FnKeysDisabler_OnRefreshed;
 
-            if (_speakerDevice != null)
-            {
-                try
-                {
-                    _lastMuteState = _speakerDevice.AudioEndpointVolume.Mute;
-                    _speakerDevice.AudioEndpointVolume.OnVolumeNotification += OnSpeakerVolumeNotification;
-                    Log.Instance.Trace($"VolumeListener started. [device={_speakerDevice.FriendlyName}, mute={_lastMuteState}]");
+            _started = true;
 
-                    await SpecialKeyLedHelper.SetLedAsync(_lastMuteState.Value ? SpecialKeyLedState.SpeakerOn : SpecialKeyLedState.SpeakerOff).ConfigureAwait(false);
-                }
-                catch (Exception ex)
-                {
-                    Log.Instance.Trace($"VolumeListener: failed to init device [{_speakerDevice.FriendlyName}]: {ex.Message}");
-                    _speakerDevice.Dispose();
-                    _speakerDevice = null;
-                    _lastMuteState = null;
-                }
-            }
-            else
-            {
-                Log.Instance.Trace($"VolumeListener started, no active render device found.");
-            }
+            await SyncAllDevicesAsync(forceResubscribe: true, forceLedSync: true).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -71,29 +61,49 @@ public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNot
         }
     }
 
-    public Task StopAsync()
+    public async Task StopAsync()
     {
-        if (_speakerDevice != null)
-            _speakerDevice.AudioEndpointVolume.OnVolumeNotification -= OnSpeakerVolumeNotification;
+        if (!_started)
+            return;
 
-        _speakerDevice?.Dispose();
-        _speakerDevice = null;
+        _started = false;
 
-        if (_enumerator != null)
+        powerStateListener.Changed -= PowerStateListener_Changed;
+        sessionLockUnlockListener.Changed -= SessionLockUnlockListener_Changed;
+        fnKeysDisabler.OnRefreshed -= FnKeysDisabler_OnRefreshed;
+
+        try
         {
-            _enumerator.UnregisterEndpointNotificationCallback(this);
-            _enumerator.Dispose();
-            _enumerator = null;
+            await _initLock.WaitAsync().ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
         }
 
         try
         {
-            _initLock.Dispose();
-        }
-        catch (ObjectDisposedException) { }
+            UnsubscribeSpeakerDevice();
+            UnsubscribeMicrophoneDevice();
 
-        return Task.CompletedTask;
+            if (_enumerator != null)
+            {
+                _enumerator.UnregisterEndpointNotificationCallback(this);
+                _enumerator.Dispose();
+                _enumerator = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"VolumeListener stop error: {ex.Message}", ex);
+        }
+        finally
+        {
+            try { _initLock.Release(); } catch (ObjectDisposedException) { }
+        }
     }
+
+    public Task SyncLedAsync() => RunUnderLockAsync(() => SyncAllDevicesInternalAsync(forceResubscribe: false, forceLedSync: true));
 
     public async Task NotifyAsync(bool speakerMute)
     {
@@ -111,11 +121,39 @@ public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNot
         Changed?.Invoke(this, new ChangedEventArgs(speakerMute));
     }
 
+    private void PowerStateListener_Changed(object? sender, PowerStateListener.ChangedEventArgs e)
+    {
+        if (e.PowerStateEvent != PowerStateEvent.Resume)
+            return;
+
+        ScheduleSync(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1)).ConfigureAwait(false);
+            await SyncAllDevicesInternalAsync(forceResubscribe: true, forceLedSync: true).ConfigureAwait(false);
+        });
+    }
+
+    private void SessionLockUnlockListener_Changed(object? sender, SessionLockUnlockListener.ChangedEventArgs e)
+    {
+        if (e.Locked)
+            return;
+
+        ScheduleSync(() => SyncAllDevicesInternalAsync(forceResubscribe: false, forceLedSync: true));
+    }
+
+    private void FnKeysDisabler_OnRefreshed(object? sender, AbstractSoftwareDisabler.AbstractSoftwareDisablerEventArgs e)
+    {
+        if (e.Status != SoftwareStatus.Disabled)
+            return;
+
+        ScheduleSync(() => SyncAllDevicesInternalAsync(forceResubscribe: false, forceLedSync: true));
+    }
+
     private async void OnSpeakerVolumeNotification(AudioVolumeNotificationData data)
     {
         try
         {
-            Log.Instance.Trace($"VolumeListener notification: muted={data.Muted}, lastMute={_lastMuteState}");
+            Log.Instance.Trace($"VolumeListener speaker notification: muted={data.Muted}, lastMute={_lastMuteState}");
 
             var sourceDevice = _speakerDevice;
             if (sourceDevice == null)
@@ -138,7 +176,36 @@ public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNot
         }
         catch (Exception ex)
         {
-            Log.Instance.Trace($"VolumeListener error: {ex.Message}", ex);
+            Log.Instance.Trace($"VolumeListener speaker notification error: {ex.Message}", ex);
+        }
+    }
+
+    private async void OnMicrophoneVolumeNotification(AudioVolumeNotificationData data)
+    {
+        try
+        {
+            Log.Instance.Trace($"VolumeListener microphone notification: muted={data.Muted}, lastMute={_lastMicrophoneMuteState}");
+
+            var sourceDevice = _microphoneDevice;
+            if (sourceDevice == null)
+                return;
+
+            lock (_muteStateLock)
+            {
+                if (_lastMicrophoneMuteState == data.Muted)
+                    return;
+
+                _lastMicrophoneMuteState = data.Muted;
+            }
+
+            if (sourceDevice != _microphoneDevice)
+                return;
+
+            await SpecialKeyLedHelper.SetLedAsync(data.Muted ? SpecialKeyLedState.MicrophoneOn : SpecialKeyLedState.MicrophoneOff).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"VolumeListener microphone notification error: {ex.Message}", ex);
         }
     }
 
@@ -146,15 +213,35 @@ public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNot
     {
         Log.Instance.Trace($"VolumeListener OnDefaultDeviceChanged: flow={dataFlow}, role={deviceRole}, id={defaultDeviceId}");
 
-        if (dataFlow != DataFlow.Render) return;
+        if (dataFlow == DataFlow.Render)
+        {
+            if (deviceRole is not (Role.Multimedia or Role.Console))
+                return;
 
-        ScheduleSync(() => SyncToDevice(defaultDeviceId));
+            if (deviceRole == Role.Multimedia && !string.IsNullOrWhiteSpace(defaultDeviceId))
+                ScheduleSync(() => SyncSpeakerDeviceInternalAsync(defaultDeviceId, forceResubscribe: false, forceLedSync: true));
+            else
+                ScheduleSync(() => SyncActiveSpeakerDeviceInternalAsync(forceResubscribe: false, forceLedSync: true));
+
+            return;
+        }
+
+        if (dataFlow == DataFlow.Capture)
+        {
+            if (deviceRole is not (Role.Communications or Role.Multimedia or Role.Console))
+                return;
+
+            if (deviceRole == Role.Communications && !string.IsNullOrWhiteSpace(defaultDeviceId))
+                ScheduleSync(() => SyncMicrophoneDeviceInternalAsync(defaultDeviceId, forceResubscribe: false, forceLedSync: true));
+            else
+                ScheduleSync(() => SyncActiveMicrophoneDeviceInternalAsync(forceResubscribe: false, forceLedSync: true));
+        }
     }
 
     public void OnDeviceAdded(string deviceId)
     {
         Log.Instance.Trace($"VolumeListener OnDeviceAdded: id={deviceId}");
-        HandleDeviceNotification(deviceId);
+        HandleDeviceNotification(deviceId, forceResubscribe: false);
     }
 
     public void OnDeviceRemoved(string deviceId)
@@ -163,38 +250,48 @@ public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNot
 
         if (_speakerDevice?.ID == deviceId)
         {
-            Log.Instance.Trace($"VolumeListener: tracked device removed, syncing to active device.");
-            ScheduleSync(SyncToActiveDevice);
+            Log.Instance.Trace($"VolumeListener: tracked speaker device removed, syncing to active device.");
+            ScheduleSync(() => SyncActiveSpeakerDeviceInternalAsync(forceResubscribe: true, forceLedSync: true));
+        }
+
+        if (_microphoneDevice?.ID == deviceId)
+        {
+            Log.Instance.Trace($"VolumeListener: tracked microphone device removed, syncing to active device.");
+            ScheduleSync(() => SyncActiveMicrophoneDeviceInternalAsync(forceResubscribe: true, forceLedSync: true));
         }
     }
 
     public void OnDeviceStateChanged(string deviceId, DeviceState newState)
     {
         Log.Instance.Trace($"VolumeListener OnDeviceStateChanged: id={deviceId}, state={newState}");
-        HandleDeviceNotification(deviceId);
+
+        var isTrackedDevice = _speakerDevice?.ID == deviceId || _microphoneDevice?.ID == deviceId;
+        HandleDeviceNotification(deviceId, forceResubscribe: isTrackedDevice);
     }
 
     public void OnPropertyValueChanged(string deviceId, PropertyKey propertyKey)
     {
     }
 
-    private void HandleDeviceNotification(string deviceId)
+    private void HandleDeviceNotification(string deviceId, bool forceResubscribe)
     {
         try
         {
             var device = _enumerator?.GetDevice(deviceId);
             if (device == null)
             {
-                Log.Instance.Trace($"VolumeListener: GetDevice({deviceId}) returned null on notification, syncing to be safe.");
-                ScheduleSync(SyncToActiveDevice);
+                Log.Instance.Trace($"VolumeListener: GetDevice({deviceId}) returned null on notification, syncing all devices to be safe.");
+                ScheduleSync(() => SyncAllDevicesInternalAsync(forceResubscribe, forceLedSync: true));
                 return;
             }
 
-            var isRender = device.DataFlow == DataFlow.Render;
+            var flow = device.DataFlow;
             device.Dispose();
 
-            if (isRender)
-                ScheduleSync(SyncToActiveDevice);
+            if (flow == DataFlow.Render)
+                ScheduleSync(() => SyncActiveSpeakerDeviceInternalAsync(forceResubscribe, forceLedSync: true));
+            else if (flow == DataFlow.Capture)
+                ScheduleSync(() => SyncActiveMicrophoneDeviceInternalAsync(forceResubscribe, forceLedSync: true));
         }
         catch (Exception ex)
         {
@@ -202,138 +299,382 @@ public class VolumeListener : IListener<VolumeListener.ChangedEventArgs>, IMMNot
         }
     }
 
-    private void ScheduleSync(Action syncAction)
+    private void ScheduleSync(Func<Task> syncAction)
     {
-        Task.Run(async () =>
-        {
-            try
-            {
-                await _initLock.WaitAsync().ConfigureAwait(false);
-            }
-            catch (ObjectDisposedException)
-            {
-                return;
-            }
-
-            try
-            {
-                syncAction();
-            }
-            catch (Exception ex)
-            {
-                Log.Instance.Trace($"VolumeListener sync error: {ex.Message}", ex);
-            }
-            finally
-            {
-                try { _initLock.Release(); } catch (ObjectDisposedException) { }
-            }
-        });
+        _ = RunUnderLockAsync(syncAction);
     }
 
-    private void SyncToActiveDevice()
+    private Task RunUnderLockAsync(Func<Task> syncAction) => Task.Run(async () =>
     {
-        var enumerator = _enumerator;
-        if (enumerator == null) return;
+        if (!_started || _disposed)
+            return;
 
-        MMDevice? device = null;
         try
         {
-            device = enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            await _initLock.WaitAsync().ConfigureAwait(false);
+        }
+        catch (ObjectDisposedException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!_started || _disposed)
+                return;
+
+            await syncAction().ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            Log.Instance.Trace($"VolumeListener: GetDefaultAudioEndpoint failed: {ex.Message}, falling back to enumeration.");
-            device = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active).FirstOrDefault();
+            Log.Instance.Trace($"VolumeListener sync error: {ex.Message}", ex);
         }
-
-        if (device == null)
+        finally
         {
-            ClearTrackedDevice();
-            return;
+            try { _initLock.Release(); } catch (ObjectDisposedException) { }
         }
+    });
 
-        SubscribeToDevice(device);
+    private Task SyncAllDevicesAsync(bool forceResubscribe, bool forceLedSync) =>
+        RunUnderLockAsync(() => SyncAllDevicesInternalAsync(forceResubscribe, forceLedSync));
+
+    private async Task SyncAllDevicesInternalAsync(bool forceResubscribe, bool forceLedSync)
+    {
+        await SyncActiveSpeakerDeviceInternalAsync(forceResubscribe, forceLedSync).ConfigureAwait(false);
+        await SyncActiveMicrophoneDeviceInternalAsync(forceResubscribe, forceLedSync).ConfigureAwait(false);
     }
 
-    private void SyncToDevice(string deviceId)
+    private async Task SyncActiveSpeakerDeviceInternalAsync(bool forceResubscribe, bool forceLedSync)
     {
         var enumerator = _enumerator;
-        if (enumerator == null) return;
+        if (enumerator == null)
+            return;
 
-        var device = enumerator.GetDevice(deviceId);
-
+        var device = TryGetDefaultDevice(enumerator, DataFlow.Render, [Role.Multimedia, Role.Console]);
         if (device == null)
         {
-            Log.Instance.Trace($"VolumeListener: GetDevice({deviceId}) returned null, falling back to enumeration.");
-            SyncToActiveDevice();
+            await ClearTrackedSpeakerDeviceAsync().ConfigureAwait(false);
             return;
         }
 
-        SubscribeToDevice(device);
+        await SubscribeToSpeakerDeviceAsync(device, forceResubscribe, forceLedSync).ConfigureAwait(false);
     }
 
-    private void SubscribeToDevice(MMDevice device)
+    private async Task SyncSpeakerDeviceInternalAsync(string deviceId, bool forceResubscribe, bool forceLedSync)
     {
-        if (_speakerDevice?.ID == device.ID)
+        var enumerator = _enumerator;
+        if (enumerator == null)
+            return;
+
+        var device = TryGetActiveDeviceById(enumerator, deviceId);
+        if (device == null)
         {
-            Log.Instance.Trace($"VolumeListener: already tracking device [{device.FriendlyName}], skipping.");
+            await SyncActiveSpeakerDeviceInternalAsync(forceResubscribe, forceLedSync).ConfigureAwait(false);
+            return;
+        }
+
+        await SubscribeToSpeakerDeviceAsync(device, forceResubscribe, forceLedSync).ConfigureAwait(false);
+    }
+
+    private async Task SyncActiveMicrophoneDeviceInternalAsync(bool forceResubscribe, bool forceLedSync)
+    {
+        var enumerator = _enumerator;
+        if (enumerator == null)
+            return;
+
+        var device = TryGetDefaultDevice(enumerator, DataFlow.Capture, [Role.Communications, Role.Multimedia, Role.Console]);
+        if (device == null)
+        {
+            await ClearTrackedMicrophoneDeviceAsync().ConfigureAwait(false);
+            return;
+        }
+
+        await SubscribeToMicrophoneDeviceAsync(device, forceResubscribe, forceLedSync).ConfigureAwait(false);
+    }
+
+    private async Task SyncMicrophoneDeviceInternalAsync(string deviceId, bool forceResubscribe, bool forceLedSync)
+    {
+        var enumerator = _enumerator;
+        if (enumerator == null)
+            return;
+
+        var device = TryGetActiveDeviceById(enumerator, deviceId);
+        if (device == null)
+        {
+            await SyncActiveMicrophoneDeviceInternalAsync(forceResubscribe, forceLedSync).ConfigureAwait(false);
+            return;
+        }
+
+        await SubscribeToMicrophoneDeviceAsync(device, forceResubscribe, forceLedSync).ConfigureAwait(false);
+    }
+
+    private static MMDevice? TryGetActiveDeviceById(MMDeviceEnumerator enumerator, string deviceId)
+    {
+        try
+        {
+            var device = enumerator.GetDevice(deviceId);
+            if (device != null && device.State == DeviceState.Active)
+                return device;
+
+            device?.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"VolumeListener: GetDevice({deviceId}) failed: {ex.Message}, falling back to active device.");
+        }
+
+        return null;
+    }
+
+    private static MMDevice? TryGetDefaultDevice(MMDeviceEnumerator enumerator, DataFlow flow, Role[] roles)
+    {
+        foreach (var role in roles)
+        {
+            try
+            {
+                return enumerator.GetDefaultAudioEndpoint(flow, role);
+            }
+            catch (Exception ex)
+            {
+                Log.Instance.Trace($"VolumeListener: GetDefaultAudioEndpoint({flow}, {role}) failed: {ex.Message}");
+            }
+        }
+
+        try
+        {
+            return enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active).FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"VolumeListener: EnumerateAudioEndPoints({flow}) failed: {ex.Message}");
+            return null;
+        }
+    }
+
+    private async Task SubscribeToSpeakerDeviceAsync(MMDevice device, bool forceResubscribe, bool forceLedSync)
+    {
+        if (!forceResubscribe && _speakerDevice?.ID == device.ID && _speakerVolume != null)
+        {
+            try
+            {
+                var currentMute = _speakerVolume.Mute;
+                bool muteChanged;
+
+                lock (_muteStateLock)
+                {
+                    muteChanged = _lastMuteState != currentMute;
+                    _lastMuteState = currentMute;
+                }
+
+                if (forceLedSync || muteChanged)
+                {
+                    await SpecialKeyLedHelper.SetLedAsync(currentMute ? SpecialKeyLedState.SpeakerOn : SpecialKeyLedState.SpeakerOff).ConfigureAwait(false);
+                }
+
+                if (muteChanged)
+                {
+                    await OnChangedAsync(currentMute).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Instance.Trace($"VolumeListener: tracked speaker [{device.FriendlyName}] refresh failed, resubscribing: {ex.Message}");
+                await SubscribeToSpeakerDeviceAsync(device, forceResubscribe: true, forceLedSync: true).ConfigureAwait(false);
+                return;
+            }
+
             device.Dispose();
             return;
         }
 
         var previousMute = _lastMuteState;
 
+        AudioEndpointVolume volume;
         bool newMute;
         try
         {
-            newMute = device.AudioEndpointVolume.Mute;
+            volume = device.AudioEndpointVolume;
+            newMute = volume.Mute;
         }
         catch (Exception ex)
         {
-            Log.Instance.Trace($"VolumeListener: failed to read mute state from [{device.FriendlyName}]: {ex.Message}");
+            Log.Instance.Trace($"VolumeListener: failed to read speaker mute state from [{device.FriendlyName}]: {ex.Message}");
             device.Dispose();
             return;
         }
 
-        if (_speakerDevice != null)
-        {
-            _speakerDevice.AudioEndpointVolume.OnVolumeNotification -= OnSpeakerVolumeNotification;
-            Log.Instance.Trace($"VolumeListener unsubscribed from: {_speakerDevice.FriendlyName}");
-            _speakerDevice.Dispose();
-        }
+        UnsubscribeSpeakerDevice();
 
         _speakerDevice = device;
-        _lastMuteState = newMute;
-        device.AudioEndpointVolume.OnVolumeNotification += OnSpeakerVolumeNotification;
-        Log.Instance.Trace($"VolumeListener subscribed. [device={device.FriendlyName}, mute={_lastMuteState}, previousMute={previousMute}]");
+        _speakerVolume = volume;
 
-        _ = SpecialKeyLedHelper.SetLedAsync(newMute ? SpecialKeyLedState.SpeakerOn : SpecialKeyLedState.SpeakerOff);
-
-        if (previousMute != newMute && previousMute.HasValue)
+        lock (_muteStateLock)
         {
-            Log.Instance.Trace($"VolumeListener mute state changed after sync. [old={previousMute}, new={newMute}]");
-            _ = OnChangedAsync(newMute);
+            _lastMuteState = newMute;
+        }
+
+        _speakerVolume.OnVolumeNotification += OnSpeakerVolumeNotification;
+        Log.Instance.Trace($"VolumeListener speaker subscribed. [device={device.FriendlyName}, mute={newMute}, previousMute={previousMute}]");
+
+        await SpecialKeyLedHelper.SetLedAsync(newMute ? SpecialKeyLedState.SpeakerOn : SpecialKeyLedState.SpeakerOff).ConfigureAwait(false);
+
+        if (previousMute.HasValue && previousMute != newMute)
+        {
+            Log.Instance.Trace($"VolumeListener speaker mute state changed after sync. [old={previousMute}, new={newMute}]");
+            await OnChangedAsync(newMute).ConfigureAwait(false);
         }
     }
 
-    private void ClearTrackedDevice()
+    private async Task SubscribeToMicrophoneDeviceAsync(MMDevice device, bool forceResubscribe, bool forceLedSync)
     {
-        if (_speakerDevice == null) return;
+        if (!forceResubscribe && _microphoneDevice?.ID == device.ID && _microphoneVolume != null)
+        {
+            try
+            {
+                var currentMute = _microphoneVolume.Mute;
+                bool muteChanged;
 
-        _speakerDevice.AudioEndpointVolume.OnVolumeNotification -= OnSpeakerVolumeNotification;
-        _speakerDevice.Dispose();
-        _speakerDevice = null;
-        _lastMuteState = null;
-        Log.Instance.Trace($"VolumeListener: no render devices, cleared tracked device.");
+                lock (_muteStateLock)
+                {
+                    muteChanged = _lastMicrophoneMuteState != currentMute;
+                    _lastMicrophoneMuteState = currentMute;
+                }
+
+                if (forceLedSync || muteChanged)
+                {
+                    await SpecialKeyLedHelper.SetLedAsync(currentMute ? SpecialKeyLedState.MicrophoneOn : SpecialKeyLedState.MicrophoneOff).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Instance.Trace($"VolumeListener: tracked microphone [{device.FriendlyName}] refresh failed, resubscribing: {ex.Message}");
+                await SubscribeToMicrophoneDeviceAsync(device, forceResubscribe: true, forceLedSync: true).ConfigureAwait(false);
+                return;
+            }
+
+            device.Dispose();
+            return;
+        }
+
+        var previousMute = _lastMicrophoneMuteState;
+
+        AudioEndpointVolume volume;
+        bool newMute;
+        try
+        {
+            volume = device.AudioEndpointVolume;
+            newMute = volume.Mute;
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"VolumeListener: failed to read microphone mute state from [{device.FriendlyName}]: {ex.Message}");
+            device.Dispose();
+            return;
+        }
+
+        UnsubscribeMicrophoneDevice();
+
+        _microphoneDevice = device;
+        _microphoneVolume = volume;
+
+        lock (_muteStateLock)
+        {
+            _lastMicrophoneMuteState = newMute;
+        }
+
+        _microphoneVolume.OnVolumeNotification += OnMicrophoneVolumeNotification;
+        Log.Instance.Trace($"VolumeListener microphone subscribed. [device={device.FriendlyName}, mute={newMute}, previousMute={previousMute}]");
+
+        await SpecialKeyLedHelper.SetLedAsync(newMute ? SpecialKeyLedState.MicrophoneOn : SpecialKeyLedState.MicrophoneOff).ConfigureAwait(false);
+    }
+
+    private void UnsubscribeSpeakerDevice()
+    {
+        if (_speakerVolume != null)
+        {
+            try
+            {
+                _speakerVolume.OnVolumeNotification -= OnSpeakerVolumeNotification;
+            }
+            catch (Exception ex)
+            {
+                Log.Instance.Trace($"VolumeListener: failed to unsubscribe speaker notification: {ex.Message}");
+            }
+
+            _speakerVolume = null;
+        }
+
+        if (_speakerDevice != null)
+        {
+            Log.Instance.Trace($"VolumeListener unsubscribed from speaker: {_speakerDevice.FriendlyName}");
+            _speakerDevice.Dispose();
+            _speakerDevice = null;
+        }
+    }
+
+    private void UnsubscribeMicrophoneDevice()
+    {
+        if (_microphoneVolume != null)
+        {
+            try
+            {
+                _microphoneVolume.OnVolumeNotification -= OnMicrophoneVolumeNotification;
+            }
+            catch (Exception ex)
+            {
+                Log.Instance.Trace($"VolumeListener: failed to unsubscribe microphone notification: {ex.Message}");
+            }
+
+            _microphoneVolume = null;
+        }
+
+        if (_microphoneDevice != null)
+        {
+            Log.Instance.Trace($"VolumeListener unsubscribed from microphone: {_microphoneDevice.FriendlyName}");
+            _microphoneDevice.Dispose();
+            _microphoneDevice = null;
+        }
+    }
+
+    private async Task ClearTrackedSpeakerDeviceAsync()
+    {
+        if (_speakerDevice == null && _speakerVolume == null)
+            return;
+
+        UnsubscribeSpeakerDevice();
+
+        lock (_muteStateLock)
+        {
+            _lastMuteState = null;
+        }
+
+        await SpecialKeyLedHelper.SetLedAsync(SpecialKeyLedState.SpeakerOff).ConfigureAwait(false);
+        Log.Instance.Trace($"VolumeListener: no render devices, cleared tracked speaker device.");
+    }
+
+    private async Task ClearTrackedMicrophoneDeviceAsync()
+    {
+        if (_microphoneDevice == null && _microphoneVolume == null)
+            return;
+
+        UnsubscribeMicrophoneDevice();
+
+        lock (_muteStateLock)
+        {
+            _lastMicrophoneMuteState = null;
+        }
+
+        await SpecialKeyLedHelper.SetLedAsync(SpecialKeyLedState.MicrophoneOff).ConfigureAwait(false);
+        Log.Instance.Trace($"VolumeListener: no capture devices, cleared tracked microphone device.");
     }
 
     public void Dispose()
     {
-        if (_disposed) return;
-
-        StopAsync().GetAwaiter().GetResult();
+        if (_disposed)
+            return;
 
         _disposed = true;
-        GC.SuppressFinalize(this);
+        StopAsync().GetAwaiter().GetResult();
+        _initLock.Dispose();
     }
 }
