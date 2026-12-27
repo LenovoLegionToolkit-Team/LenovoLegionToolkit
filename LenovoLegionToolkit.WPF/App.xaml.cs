@@ -411,6 +411,7 @@ public partial class App
 
         await SafeExecuteAsync<NativeWindowsMessageListener>(c => c.StopAsync());
         await SafeExecuteAsync<SessionLockUnlockListener>(c => c.StopAsync());
+        await SafeExecuteAsync<VolumeListener>(c => c.StopAsync());
         await SafeExecuteAsync<HWiNFOIntegration>(c => c.StopAsync());
         await SafeExecuteAsync<IpcServer>(c => c.StopAsync());
         await SafeExecuteAsync<BatteryDischargeRateMonitorService>(c => c.StopAsync());
