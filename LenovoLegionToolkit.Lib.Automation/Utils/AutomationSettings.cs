@@ -65,8 +65,18 @@ public class AutomationSettings() : AbstractSettings<AutomationSettings.Automati
 
     private static IAutomationPipelineTrigger ConvertTrigger(IAutomationPipelineTrigger trigger)
     {
-        if (trigger is ITimeAutomationPipelineTrigger t && t.Time != null)
-            return t.DeepCopy(t.IsSunrise, t.IsSunset, ToLocal(t.Time.Value), t.Days);
+        if (trigger is ITimeAutomationPipelineTrigger { Time: not null } timeTrigger)
+            return timeTrigger.DeepCopy(timeTrigger.IsSunrise,
+                                        timeTrigger.IsSunset,
+                                        ToLocal(timeTrigger.Time.Value),
+                                        timeTrigger.Days);
+
+        if (trigger is ITimeRangeAutomationPipelineTrigger { EndTime: not null, StartTime: not null } timeRangeTrigger )
+            return timeRangeTrigger.DeepCopy(timeRangeTrigger.IsSunriseToSunset,
+                                            timeRangeTrigger.IsSunsetToSunrise,
+                                            ToLocal(timeRangeTrigger.StartTime.Value),
+                                            ToLocal(timeRangeTrigger.EndTime.Value),
+                                            timeRangeTrigger.Days);
 
         return trigger;
     }
