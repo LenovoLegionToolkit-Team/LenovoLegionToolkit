@@ -47,10 +47,28 @@ public class AutomationSettings() : AbstractSettings<AutomationSettings.Automati
     {
         AutomationSettingsStore? store = base.LoadStore();
 
-        if (store == null || store.TimesAreLocal)
-            return store;
+        if (store != null && !store.TimesAreLocal)
+        {
+            foreach (var pipeline in store.Pipelines)
+            {
+                if (pipeline.Trigger != null)
+                    pipeline.Trigger = ConvertTrigger(pipeline.Trigger);
+            }
+            store.TimesAreLocal = true;
+
+            Store = store;
+            Save();
+        }
 
         return store;
+    }
+
+    private static IAutomationPipelineTrigger ConvertTrigger(IAutomationPipelineTrigger trigger)
+    {
+        if (trigger is ITimeAutomationPipelineTrigger t && t.Time != null)
+            return t.DeepCopy(t.IsSunrise, t.IsSunset, ToLocal(t.Time.Value), t.Days);
+
+        return trigger;
     }
 
     private static Time ToLocal(Time utc)
