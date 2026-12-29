@@ -78,6 +78,14 @@ public class AutomationSettings() : AbstractSettings<AutomationSettings.Automati
                                             ToLocal(timeRangeTrigger.EndTime.Value),
                                             timeRangeTrigger.Days);
 
+        if (trigger is ICompositeAutomationPipelineTrigger compositeTrigger)
+        {
+            for (int i = 0; i < compositeTrigger.Triggers.Length; i++)
+            {
+                compositeTrigger.Triggers[i] = ConvertTrigger(compositeTrigger.Triggers[i]);
+            }
+        }
+
         return trigger;
     }
 
