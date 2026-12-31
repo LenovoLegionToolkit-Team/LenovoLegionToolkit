@@ -76,6 +76,7 @@ public partial class App
     public Window? OsdWindow;
 
     private static readonly ConcurrentDictionary<string, string> TitleCache = new();
+    private static bool? _previousDynamicLightingMode;
 
     private Mutex? _singleInstanceMutex;
     private EventWaitHandle? _singleInstanceWaitHandle;
@@ -412,7 +413,7 @@ public partial class App
 
         await SafeExecuteAsync<LampArrayController>(c => c.StopAsync());
 
-        if (AppFlags.Instance.EnableLampArray)
+        if (AppFlags.Instance.EnableLampArray && _previousDynamicLightingMode != true)
         {
             await SetDynamicLightingModeAsync(false);
         }
@@ -915,6 +916,20 @@ public partial class App
         }
     }
 
+    private static async Task<bool?> GetDynamicLightingModeAsync()
+    {
+        try
+        {
+            var controller = IoCContainer.Resolve<SpectrumKeyboardBacklightController>();
+            return await controller.GetDynamicLightingModeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"Failed to get dynamic lighting mode.", ex);
+            return null;
+        }
+    }
+
     private static async Task SetDynamicLightingModeAsync(bool isOn)
     {
         try
@@ -941,7 +956,10 @@ public partial class App
             {
                 if (!AppFlags.Instance.EnableLampArray && await IoCContainer.Resolve<VantageDisabler>().GetStatusAsync() != SoftwareStatus.Enabled)
                 {
-                    await SetDynamicLightingModeAsync(false);
+                    if (await GetDynamicLightingModeAsync() != false)
+                    {
+                        await SetDynamicLightingModeAsync(false);
+                    }
                 }
 
                 await controller.StartAuroraIfNeededAsync();
@@ -1127,6 +1145,7 @@ public partial class App
             var settings = IoCContainer.Resolve<LampArraySettings>();
             controller.SetScreenCaptureProvider(new SpectrumScreenCapture());
             await controller.InitializeAsync(settings).ConfigureAwait(false);
+            _previousDynamicLightingMode = await GetDynamicLightingModeAsync().ConfigureAwait(false);
             await SetDynamicLightingModeAsync(true).ConfigureAwait(false);
             return true;
         }
