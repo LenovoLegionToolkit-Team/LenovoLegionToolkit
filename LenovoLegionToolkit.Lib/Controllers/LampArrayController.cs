@@ -340,8 +340,11 @@ public class LampArrayController : IDisposable
         {
             try
             {
+                var nextCaptureTime = _stopwatch.Elapsed;
                 while (!token.IsCancellationRequested)
                 {
+                    var frameInterval = GetTargetFrameInterval();
+
                     _screenCaptureProvider.CaptureScreen(ref _screenBuffer, 32, 18, token);
 
                     if (_currentEffect is AuroraSyncEffect a)
@@ -350,7 +353,18 @@ public class LampArrayController : IDisposable
                         if (e is AuroraSyncEffect ae)
                             ae.UpdateScreenData(_screenBuffer, 32, 18);
 
-                    await Task.Delay(33, token);
+                    nextCaptureTime += frameInterval;
+                    var now = _stopwatch.Elapsed;
+                    var remaining = nextCaptureTime - now;
+
+                    if (remaining > TimeSpan.Zero)
+                    {
+                        await Task.Delay(remaining, token).ConfigureAwait(false);
+                    }
+                    else if (remaining < -frameInterval)
+                    {
+                        nextCaptureTime = now;
+                    }
                 }
             }
             catch (OperationCanceledException) { }
