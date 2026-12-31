@@ -26,35 +26,14 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,16">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <TextBlock
-                Grid.Column="0"
-                VerticalAlignment="Center"
-                Focusable="True"
-                FontSize="24"
-                FontWeight="Medium"
-                Text="{x:Static resources:Resource.KeyboardBacklightPage_Title}" />
-
-            <Border
-                Grid.Column="1"
-                Padding="12,5"
-                VerticalAlignment="Center"
-                Background="{DynamicResource ControlFillColorSecondaryBrush}"
-                BorderBrush="{DynamicResource ControlElevationBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="12">
-                <TextBlock
-                    x:Name="_selectionSummary"
-                    FontSize="12"
-                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                    Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_No_Selection}" />
-            </Border>
-        </Grid>
+        <TextBlock
+            Grid.Row="0"
+            Margin="0,0,0,16"
+            VerticalAlignment="Center"
+            Focusable="True"
+            FontSize="24"
+            FontWeight="Medium"
+            Text="{x:Static resources:Resource.KeyboardBacklightPage_Title}" />
 
         <Border
             Grid.Row="1"
@@ -96,6 +75,24 @@
                             <ComboBoxItem x:Name="_cbiAft" Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Aft_Ambient}" />
                         </ComboBox>
                     </StackPanel>
+
+                    <Border
+                        Grid.Column="1"
+                        Margin="12,0"
+                        Padding="12,5"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Background="{DynamicResource ControlFillColorSecondaryBrush}"
+                        BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12">
+                        <TextBlock
+                            x:Name="_selectionSummary"
+                            FontSize="12"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_No_Selection}"
+                            TextTrimming="CharacterEllipsis" />
+                    </Border>
 
                     <StackPanel
                         Grid.Column="2"
