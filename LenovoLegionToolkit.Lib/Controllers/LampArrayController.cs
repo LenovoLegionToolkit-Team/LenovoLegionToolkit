@@ -187,15 +187,51 @@ public class LampArrayController : IDisposable
         }
     }
 
+    private TimeSpan GetTargetFrameInterval()
+    {
+        var minInterval = TimeSpan.MaxValue;
+
+        lock (_lampArrays)
+        {
+            foreach (var wrapper in _lampArrays.Values)
+            {
+                if (ApiInformation.IsPropertyPresent("Windows.Devices.Lights.LampArray", "IsAvailable") && !wrapper.Device.IsAvailable)
+                {
+                    continue;
+                }
+
+                if (wrapper.MinUpdateInterval > TimeSpan.Zero && wrapper.MinUpdateInterval < minInterval)
+                {
+                    minInterval = wrapper.MinUpdateInterval;
+                }
+            }
+        }
+
+        if (minInterval == TimeSpan.MaxValue)
+        {
+            return TimeSpan.FromMilliseconds(33);
+        }
+
+        var clampedMs = Math.Clamp(minInterval.TotalMilliseconds, 16.0, 100.0);
+        return TimeSpan.FromMilliseconds(clampedMs);
+    }
+
     private void StartRenderLoop()
     {
-        if (_renderCts != null) return;
+        if (_renderCts != null)
+        {
+            return;
+        }
+
         _renderCts = new CancellationTokenSource();
         var token = _renderCts.Token;
         Task.Run(async () =>
         {
+            var nextFrameTime = _stopwatch.Elapsed;
             while (!token.IsCancellationRequested)
             {
+                var frameInterval = GetTargetFrameInterval();
+
                 try
                 {
                     CheckAuroraSyncState();
@@ -205,7 +241,19 @@ public class LampArrayController : IDisposable
                 {
                     Log.Instance.Trace($"Render loop error: {ex.Message}");
                 }
-                await Task.Delay(33, token);
+
+                nextFrameTime += frameInterval;
+                var now = _stopwatch.Elapsed;
+                var remaining = nextFrameTime - now;
+
+                if (remaining > TimeSpan.Zero)
+                {
+                    await Task.Delay(remaining, token).ConfigureAwait(false);
+                }
+                else if (remaining < -frameInterval)
+                {
+                    nextFrameTime = now;
+                }
             }
         }, token);
     }
