@@ -4,15 +4,14 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:LenovoLegionToolkit.WPF.Controls"
     xmlns:converters="clr-namespace:LenovoLegionToolkit.WPF.Converters"
-    xmlns:custom="clr-namespace:LenovoLegionToolkit.WPF.Controls.Custom"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:lamp="clr-namespace:LenovoLegionToolkit.WPF.Controls.LampArray"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:resources="clr-namespace:LenovoLegionToolkit.WPF.Resources"
     xmlns:wpfui="http://schemas.lepo.co/wpfui/2022/xaml"
     Title="LampArray"
-    d:DesignHeight="1000"
-    d:DesignWidth="1000"
+    d:DesignHeight="760"
+    d:DesignWidth="1040"
     Scrollable="True"
     mc:Ignorable="d">
 
@@ -20,104 +19,123 @@
         <converters:EnumDisplayNameConverter x:Key="EnumDisplayNameConverter" />
     </Page.Resources>
 
-    <Grid
-        Background="Transparent"
-        MouseLeftButtonDown="PreviewGrid_MouseDown"
-        MouseLeftButtonUp="PreviewGrid_MouseUp"
-        MouseMove="PreviewGrid_MouseMove">
+    <Grid Margin="0,16,8,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-        <TextBlock
-            Margin="0,16,0,24"
-            Focusable="True"
-            FontSize="24"
-            FontWeight="Medium"
-            Text="{x:Static resources:Resource.KeyboardBacklightPage_Title}" />
+        <Grid Grid.Row="0" Margin="0,0,0,16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
 
-        <StackPanel Margin="0,60,8,0">
-            <custom:CardControl Margin="0,0,0,24" Icon="Settings24">
-                <custom:CardControl.Header>
-                    <controls:CardHeaderControl Title="{x:Static resources:Resource.Settings}" />
-                </custom:CardControl.Header>
-                <StackPanel>
-                    <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="200" />
-                            <ColumnDefinition Width="50" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Center" Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Brightness}" />
-                        <Slider
-                            x:Name="_brightnessSlider"
-                            Grid.Column="1"
-                            Maximum="100"
-                            Minimum="0"
-                            ValueChanged="BrightnessSlider_ValueChanged"
-                            Value="50" />
-                        <TextBlock
-                            x:Name="_brightnessValue"
-                            Grid.Column="2"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Center">
-                            <Run Text="50" /><Run Text="{x:Static resources:Resource.Percent}" />
-                        </TextBlock>
-                    </Grid>
-
-                    <Grid Margin="0,0,0,8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="200" />
-                            <ColumnDefinition Width="50" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Center" Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Speed}" />
-                        <Slider
-                            x:Name="_speedSlider"
-                            Grid.Column="1"
-                            Maximum="200"
-                            Minimum="0"
-                            ValueChanged="SpeedSlider_ValueChanged"
-                            Value="100" />
-                        <TextBlock
-                            x:Name="_speedValue"
-                            Grid.Column="2"
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Center">
-                            <Run Text="100" /><Run Text="{x:Static resources:Resource.Percent}" />
-                        </TextBlock>
-                    </Grid>
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Stretch" Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Smooth_Transition}" />
-                        <CheckBox
-                            x:Name="_smoothTransitionCheckBox"
-                            Grid.Column="1"
-                            Checked="SmoothTransition_Changed"
-                            IsChecked="True"
-                            Unchecked="SmoothTransition_Changed" />
-                    </Grid>
-                </StackPanel>
-            </custom:CardControl>
+            <TextBlock
+                Grid.Column="0"
+                VerticalAlignment="Center"
+                Focusable="True"
+                FontSize="24"
+                FontWeight="Medium"
+                Text="{x:Static resources:Resource.KeyboardBacklightPage_Title}" />
 
             <Border
-                Margin="0,0,0,24"
-                Padding="24"
-                Background="{DynamicResource ControlAltFillColorSecondaryBrush}"
+                Grid.Column="1"
+                Padding="12,5"
+                VerticalAlignment="Center"
+                Background="{DynamicResource ControlFillColorSecondaryBrush}"
                 BorderBrush="{DynamicResource ControlElevationBorderBrush}"
                 BorderThickness="1"
-                CornerRadius="8"
-                Focusable="False">
-                <Grid>
+                CornerRadius="12">
+                <TextBlock
+                    x:Name="_selectionSummary"
+                    FontSize="12"
+                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                    Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_No_Selection}" />
+            </Border>
+        </Grid>
+
+        <Border
+            Grid.Row="1"
+            Margin="0,0,0,16"
+            Background="{DynamicResource ControlFillColorDefaultBrush}"
+            BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="1" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="20,12">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <Viewbox
+                    <StackPanel
                         Grid.Column="0"
-                        MaxHeight="600"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal">
+                        <TextBlock
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Target_Zone}" />
+                        <ComboBox
+                            x:Name="_zoneSelect"
+                            Width="160"
+                            SelectionChanged="ZoneSelect_SelectionChanged">
+                            <ComboBoxItem x:Name="_cbiKeyboard" Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Keyboard}" />
+                            <ComboBoxItem x:Name="_cbiRear" Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Rear_Ambient}" />
+                            <ComboBoxItem x:Name="_cbiAft" Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Aft_Ambient}" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal">
+                        <TextBlock
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center"
+                            FontSize="13"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                            Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Selection}" />
+                        <Button
+                            MinWidth="64"
+                            Margin="0,0,8,0"
+                            Click="SelectAll_Click"
+                            Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_All}" />
+                        <Button
+                            MinWidth="52"
+                            Click="DeselectAll_Click"
+                            Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_None}" />
+                    </StackPanel>
+                </Grid>
+
+                <Rectangle
+                    Grid.Row="1"
+                    Fill="{DynamicResource ControlStrokeColorDefaultBrush}"
+                    Opacity="0.6" />
+
+                <Grid
+                    Grid.Row="2"
+                    Background="Transparent"
+                    ClipToBounds="True"
+                    MouseLeftButtonDown="PreviewGrid_MouseDown"
+                    MouseLeftButtonUp="PreviewGrid_MouseUp"
+                    MouseMove="PreviewGrid_MouseMove">
+                    <Viewbox
+                        Margin="24,20"
+                        MaxHeight="420"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
                         Stretch="Uniform">
                         <Grid x:Name="_previewGrid">
                             <lamp:LampArrayKeyboardControl
@@ -137,130 +155,274 @@
                         </Grid>
                     </Viewbox>
 
+                    <Canvas x:Name="_selectionCanvas" IsHitTestVisible="False">
+                        <Rectangle
+                            x:Name="_selectionRect"
+                            Fill="{DynamicResource SystemAccentColorBrush}"
+                            Opacity="0.35"
+                            Stroke="{DynamicResource SystemAccentColorBrush}"
+                            StrokeThickness="1.5"
+                            Visibility="Collapsed" />
+                    </Canvas>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="38*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="62*" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                Grid.Column="0"
+                Padding="20"
+                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
                     <StackPanel
-                        Grid.Column="1"
-                        Margin="24,0,0,0"
-                        VerticalAlignment="Center">
-                        <TextBlock FontWeight="SemiBold" Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Target_Zone}" />
-                        <ComboBox
-                            x:Name="_zoneSelect"
-                            Width="160"
-                            Margin="0,8,0,0"
-                            SelectionChanged="ZoneSelect_SelectionChanged">
-                            <ComboBoxItem x:Name="_cbiKeyboard" Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Keyboard}" />
-                            <ComboBoxItem x:Name="_cbiRear" Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Rear_Ambient}" />
-                            <ComboBoxItem x:Name="_cbiAft" Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Aft_Ambient}" />
-                        </ComboBox>
+                        Grid.Row="0"
+                        Margin="0,0,0,18"
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal">
+                        <wpfui:SymbolIcon
+                            Margin="0,0,10,0"
+                            FontSize="18"
+                            Symbol="Settings24" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontSize="15"
+                            FontWeight="Medium"
+                            Text="{x:Static resources:Resource.Settings}" />
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" VerticalAlignment="Center">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="14" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="14" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" MinWidth="76" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="46" />
+                        </Grid.ColumnDefinitions>
 
                         <TextBlock
-                            Margin="0,24,0,8"
-                            FontWeight="SemiBold"
-                            Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Selection}" />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Button
-                                Margin="0,0,4,0"
-                                Click="SelectAll_Click"
-                                Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_All}" />
-                            <Button
-                                Grid.Column="1"
-                                Margin="4,0,0,0"
-                                Click="DeselectAll_Click"
-                                Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_None}" />
-                        </Grid>
-                    </StackPanel>
+                            Grid.Row="0"
+                            Grid.Column="0"
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center"
+                            Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Brightness}" />
+                        <Slider
+                            x:Name="_brightnessSlider"
+                            Grid.Row="0"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Maximum="100"
+                            Minimum="0"
+                            ValueChanged="BrightnessSlider_ValueChanged"
+                            Value="50" />
+                        <TextBlock
+                            x:Name="_brightnessValue"
+                            Grid.Row="0"
+                            Grid.Column="2"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                            <Run Text="50" /><Run Text="{x:Static resources:Resource.Percent}" />
+                        </TextBlock>
+
+                        <TextBlock
+                            Grid.Row="2"
+                            Grid.Column="0"
+                            Margin="0,0,12,0"
+                            VerticalAlignment="Center"
+                            Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Speed}" />
+                        <Slider
+                            x:Name="_speedSlider"
+                            Grid.Row="2"
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Maximum="200"
+                            Minimum="0"
+                            ValueChanged="SpeedSlider_ValueChanged"
+                            Value="100" />
+                        <TextBlock
+                            x:Name="_speedValue"
+                            Grid.Row="2"
+                            Grid.Column="2"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Foreground="{DynamicResource TextFillColorSecondaryBrush}">
+                            <Run Text="100" /><Run Text="{x:Static resources:Resource.Percent}" />
+                        </TextBlock>
+
+                        <TextBlock
+                            Grid.Row="4"
+                            Grid.Column="0"
+                            Grid.ColumnSpan="2"
+                            VerticalAlignment="Center"
+                            Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Smooth_Transition}" />
+                        <CheckBox
+                            x:Name="_smoothTransitionCheckBox"
+                            Grid.Row="4"
+                            Grid.Column="2"
+                            MinWidth="0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Checked="SmoothTransition_Changed"
+                            IsChecked="True"
+                            Unchecked="SmoothTransition_Changed" />
+                    </Grid>
                 </Grid>
             </Border>
 
-            <custom:CardControl Margin="0,0,0,24" Icon="ColorFill24">
-                <custom:CardControl.Header>
-                    <controls:CardHeaderControl Title="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Effect}" />
-                </custom:CardControl.Header>
-                <StackPanel>
-                    <TextBlock
-                        x:Name="_selectionSummary"
-                        Margin="0,0,0,8"
-                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                        Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_No_Selection}" />
+            <Border
+                Grid.Column="2"
+                Padding="20"
+                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource ControlElevationBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                    <Grid Margin="0,0,0,16">
+                    <Grid Grid.Row="0" Margin="0,0,0,16">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Center" Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Effect}" />
-                        <ComboBox
-                            x:Name="_effectSelect"
+
+                        <StackPanel
+                            Grid.Column="0"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal">
+                            <wpfui:SymbolIcon
+                                Margin="0,0,10,0"
+                                FontSize="18"
+                                Symbol="ColorFill24" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="15"
+                                FontWeight="Medium"
+                                Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Effect}" />
+                        </StackPanel>
+
+                        <StackPanel
                             Grid.Column="1"
-                            Width="200"
-                            ItemsSource="{Binding EffectTypes, RelativeSource={RelativeSource AncestorType=Page}}"
-                            SelectionChanged="EffectSelect_SelectionChanged">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Converter={StaticResource EnumDisplayNameConverter}}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal">
+                            <Button
+                                Margin="0,0,8,0"
+                                Click="ExportProfile_Click"
+                                Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Export_Profile}" />
+                            <Button
+                                Click="ImportProfile_Click"
+                                Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Import_Profile}" />
+                        </StackPanel>
                     </Grid>
 
-                    <Grid
-                        x:Name="_directionPanel"
+                    <Grid Grid.Row="1" Margin="0,0,0,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Effect}" />
+                            <ComboBox
+                                x:Name="_effectSelect"
+                                HorizontalAlignment="Stretch"
+                                ItemsSource="{Binding EffectTypes, RelativeSource={RelativeSource AncestorType=Page}}"
+                                SelectionChanged="EffectSelect_SelectionChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Converter={StaticResource EnumDisplayNameConverter}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel
+                            x:Name="_directionPanel"
+                            Grid.Column="2"
+                            Visibility="Collapsed">
+                            <TextBlock
+                                Margin="0,0,0,6"
+                                FontSize="12"
+                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Direction}" />
+                            <ComboBox
+                                x:Name="_directionSelect"
+                                HorizontalAlignment="Stretch"
+                                ItemsSource="{Binding Directions, RelativeSource={RelativeSource AncestorType=Page}}"
+                                SelectionChanged="EffectSelect_SelectionChanged">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Converter={StaticResource EnumDisplayNameConverter}}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+
+                    <Rectangle
+                        Grid.Row="3"
+                        Height="1"
                         Margin="0,0,0,16"
-                        Visibility="Collapsed">
+                        Fill="{DynamicResource ControlStrokeColorDefaultBrush}"
+                        Opacity="0.6" />
+
+                    <Grid x:Name="_customModePanel" Grid.Row="4">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock VerticalAlignment="Center" Text="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Direction}" />
-                        <ComboBox
-                            x:Name="_directionSelect"
-                            Grid.Column="1"
-                            Width="200"
-                            ItemsSource="{Binding Directions, RelativeSource={RelativeSource AncestorType=Page}}"
-                            SelectionChanged="EffectSelect_SelectionChanged">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding Converter={StaticResource EnumDisplayNameConverter}}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
+
+                        <controls:ColorPickerControl
+                            x:Name="_colorPicker"
+                            Grid.Column="0"
+                            VerticalAlignment="Center" />
+
+                        <StackPanel
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Orientation="Horizontal">
+                            <Button
+                                Margin="0,0,8,0"
+                                Click="ClearCustomColors_Click"
+                                Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Clear_Colors}" />
+                            <Button
+                                x:Name="_probeBtn"
+                                Click="ProbeLamps_Click"
+                                Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Probe_Indices}" />
+                        </StackPanel>
                     </Grid>
-
-                    <StackPanel x:Name="_customModePanel" Orientation="Horizontal">
-                        <controls:ColorPickerControl x:Name="_colorPicker" />
-                        <Button
-                            Margin="10,0,0,0"
-                            Click="ClearCustomColors_Click"
-                            Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Clear_Colors}" />
-                        <Button
-                            x:Name="_probeBtn"
-                            Margin="10,0,0,0"
-                            Click="ProbeLamps_Click"
-                            Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Probe_Indices}" />
-                        <Button
-                            Margin="10,0,0,0"
-                            Click="ExportProfile_Click"
-                            Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Export_Profile}" />
-                        <Button
-                            Margin="10,0,0,0"
-                            Click="ImportProfile_Click"
-                            Content="{x:Static resources:Resource.LampArrayRGBKeyboardPage_Import_Profile}" />
-                    </StackPanel>
-                </StackPanel>
-            </custom:CardControl>
-        </StackPanel>
-
-        <Canvas x:Name="_selectionCanvas" IsHitTestVisible="False">
-            <Rectangle
-                x:Name="_selectionRect"
-                Fill="{DynamicResource SystemAccentColorBrush}"
-                Opacity="0.4"
-                Stroke="{DynamicResource SystemAccentColorBrush}"
-                StrokeThickness="2"
-                Visibility="Collapsed" />
-        </Canvas>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </wpfui:UiPage>
