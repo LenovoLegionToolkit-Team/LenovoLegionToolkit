@@ -310,6 +310,31 @@ public class SpectrumKeyboardBacklightController
         Log.Instance.Trace($"Logo status set.");
     }
 
+    public async Task<bool?> GetDynamicLightingModeAsync()
+    {
+        var handle = await _deviceFactory.GetHandleAsync().ConfigureAwait(false);
+        if (handle is null)
+        {
+            return null;
+        }
+
+        Log.Instance.Trace($"Getting dynamic lighting mode...");
+
+        var input = new LENOVO_SPECTRUM_GET_DYNAMIC_LIGHTING_MODE_REQUEST();
+        var output = await SetAndGetFeatureAsync<LENOVO_SPECTRUM_GET_DYNAMIC_LIGHTING_MODE_REQUEST, LENOVO_SPECTRUM_GET_DYNAMIC_LIGHTING_MODE_RESPONSE>(handle, input).ConfigureAwait(false);
+        if (output.Type != LENOVO_SPECTRUM_OPERATION_TYPE.GetDynamicLightingMode || output.Length != 1)
+        {
+            Log.Instance.Trace($"Unexpected dynamic lighting mode response. [type={output.Type}, length={output.Length}]");
+            return null;
+        }
+
+        var result = output.IsOn;
+
+        Log.Instance.Trace($"Dynamic lighting mode is {result}.");
+
+        return result;
+    }
+
     public async Task<bool> SetDynamicLightingModeAsync(bool isOn)
     {
         var handle = await _deviceFactory.GetHandleAsync().ConfigureAwait(false);
