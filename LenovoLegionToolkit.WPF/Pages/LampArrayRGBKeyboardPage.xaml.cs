@@ -413,7 +413,14 @@ public partial class LampArrayRGBKeyboardPage : UiPage
         if (_selectedIndices.Count == 0)
         {
             _effectSelect.IsEnabled = false;
-            if (_selectionSummary != null) _selectionSummary.Text = $"{Resource.LampArrayRGBKeyboardPage_No_Selection}";
+            if (_directionPanel != null)
+            {
+                _directionPanel.Visibility = Visibility.Collapsed;
+            }
+            if (_selectionSummary != null)
+            {
+                _selectionSummary.Text = $"{Resource.LampArrayRGBKeyboardPage_No_Selection}";
+            }
             return;
         }
 
@@ -464,6 +471,10 @@ public partial class LampArrayRGBKeyboardPage : UiPage
             if (firstEffect is RainbowWaveEffect rwe && rwe.Parameters.TryGetValue("Direction", out var d) && d is LibDirection dir)
             {
                 _directionSelect.SelectedItem = (WpfDirection)(int)dir;
+            }
+            else if (firstEffect is GradientEffect ge && ge.Parameters.TryGetValue("Direction", out var gd) && gd is LibDirection gdir)
+            {
+                _directionSelect.SelectedItem = (WpfDirection)(int)gdir;
             }
 
             if (_directionPanel != null)
