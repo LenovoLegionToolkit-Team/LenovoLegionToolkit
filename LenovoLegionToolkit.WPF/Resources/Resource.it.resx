@@ -716,6 +716,44 @@ l'orario indicato potrebbe non essere corretto se il laptop è stato caricato me
   <data name="BatteryPercentageAutomationPipelineTriggerTabItemContent_Percentage" xml:space="preserve">
     <value>Percentuale</value>
   </data>
+  <data name="BiosSettingsPage_ApplyConfirm_Message" xml:space="preserve">
+    <value>Apply {0} BIOS setting change(s)?</value>
+  </data>
+  <data name="BiosSettingsPage_ApplyConfirm_Reboot_Message" xml:space="preserve">
+    <value>Apply {0} BIOS setting change(s)?
+
+Some changes require a system restart to take effect.</value>
+  </data>
+  <data name="BiosSettingsPage_ApplyPartialFailure_Message" xml:space="preserve">
+    <value>{0} applied, {1} failed ({2}: {3}).</value>
+  </data>
+  <data name="BiosSettingsPage_ApplySuccess_Message" xml:space="preserve">
+    <value>Changes applied successfully.</value>
+  </data>
+  <data name="BiosSettingsPage_Category_Other" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="BiosSettingsPage_Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="BiosSettingsPage_Empty_Message" xml:space="preserve">
+    <value>No BIOS settings reported by firmware.</value>
+  </data>
+  <data name="BiosSettingsPage_LoadFailed_Message" xml:space="preserve">
+    <value>Failed to load BIOS settings: {0}</value>
+  </data>
+  <data name="BiosSettingsPage_PendingChanges" xml:space="preserve">
+    <value>{0} pending change(s)</value>
+  </data>
+  <data name="BiosSettingsPage_RebootWarning_Message" xml:space="preserve">
+    <value>Some modified settings require a system restart to take effect.</value>
+  </data>
+  <data name="BiosSettingsPage_Title" xml:space="preserve">
+    <value>BIOS Settings</value>
+  </data>
+  <data name="BiosSettingsPage_Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
   <data name="BiosVersion" xml:space="preserve">
     <value>Versione BIOS</value>
   </data>
@@ -3089,6 +3127,12 @@ Puoi anche usare la scorciatoia Fn+Q.</value>
   </data>
   <data name="SettingsPage_BackupSettings_Title" xml:space="preserve">
     <value>Impostazioni Di Backup</value>
+  </data>
+  <data name="SettingsPage_BiosSettings_Message" xml:space="preserve">
+    <value>Configure firmware settings reported by WMI.</value>
+  </data>
+  <data name="SettingsPage_BiosSettings_Title" xml:space="preserve">
+    <value>BIOS Settings</value>
   </data>
   <data name="SettingsPage_BootLogo_EFIInfo" xml:space="preserve">
     <value>Questa funzione modifica la partizione EFI. Usa con cautela.</value>
