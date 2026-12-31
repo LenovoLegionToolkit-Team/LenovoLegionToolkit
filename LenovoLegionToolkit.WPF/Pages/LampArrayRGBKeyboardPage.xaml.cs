@@ -532,7 +532,13 @@ public partial class LampArrayRGBKeyboardPage : UiPage
                 : Visibility.Collapsed;
         }
 
-        if (selectedType == LampEffectType.AuroraSync)
+        foreach (var idx in _selectedIndices)
+        {
+            _lampEffectMap[idx] = effectToApply;
+        }
+        _controller.SetEffectForIndices(_selectedIndices.ToList(), effectToApply);
+
+        if (_lampEffectMap.Values.Any(v => v is AuroraSyncEffect))
         {
             StartScreenCapture();
         }
@@ -540,12 +546,6 @@ public partial class LampArrayRGBKeyboardPage : UiPage
         {
             StopScreenCapture();
         }
-
-        foreach (var idx in _selectedIndices)
-        {
-            _lampEffectMap[idx] = effectToApply;
-        }
-        _controller.SetEffectForIndices(_selectedIndices.ToList(), effectToApply);
 
         SyncVisualsForIndices(_selectedIndices);
 
