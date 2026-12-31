@@ -580,9 +580,17 @@ public partial class LampArrayRGBKeyboardPage : UiPage
         ApplyColorToSelection(drawingColor);
     }
 
-    private void ApplyColorToSelection(WinUIColor color)
+    private void ApplyColorToSelection(WinUIColor color, bool updateSelectedColor = true)
     {
-        _selectedColor = color;
+        if (updateSelectedColor)
+        {
+            _selectedColor = color;
+        }
+
+        if (_selectedIndices.Count == 0)
+        {
+            return;
+        }
 
         bool needSwitch = false;
         foreach (var idx in _selectedIndices)
@@ -616,7 +624,7 @@ public partial class LampArrayRGBKeyboardPage : UiPage
 
     private void ClearCustomColors_Click(object sender, RoutedEventArgs e)
     {
-        ApplyColorToSelection(WinUIColor.FromArgb(0, 0, 0, 0));
+        ApplyColorToSelection(WinUIColor.FromArgb(0, 0, 0, 0), false);
     }
 
     private void BrightnessSlider_ValueChanged(object sender, RoutedEventArgs e)
