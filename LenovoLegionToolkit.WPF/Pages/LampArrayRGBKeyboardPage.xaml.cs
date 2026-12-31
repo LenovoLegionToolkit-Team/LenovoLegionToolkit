@@ -776,11 +776,17 @@ public partial class LampArrayRGBKeyboardPage : UiPage
         catch (TaskCanceledException) { }
         finally
         {
-            if (_probeCts != null) CancelProbe(btn);
+            if (_probeCts != null)
+            {
+                CancelProbe(btn);
+            }
             _isProbing = false;
 
-            RestoreEffectsFromSettings();
-            UpdateEffectSelectionUI();
+            if (IsLoaded)
+            {
+                RestoreEffectsFromSettings();
+                UpdateEffectSelectionUI();
+            }
         }
     }
 
