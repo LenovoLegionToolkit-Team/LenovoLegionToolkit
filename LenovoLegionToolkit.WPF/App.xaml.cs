@@ -412,6 +412,11 @@ public partial class App
 
         await SafeExecuteAsync<LampArrayController>(c => c.StopAsync());
 
+        if (AppFlags.Instance.EnableLampArray)
+        {
+            await SetDynamicLightingModeAsync(false);
+        }
+
         await SafeExecuteAsync<NativeWindowsMessageListener>(c => c.StopAsync());
         await SafeExecuteAsync<SessionLockUnlockListener>(c => c.StopAsync());
         await SafeExecuteAsync<HWiNFOIntegration>(c => c.StopAsync());
@@ -1122,6 +1127,7 @@ public partial class App
             var settings = IoCContainer.Resolve<LampArraySettings>();
             controller.SetScreenCaptureProvider(new SpectrumScreenCapture());
             await controller.InitializeAsync(settings).ConfigureAwait(false);
+            await SetDynamicLightingModeAsync(true).ConfigureAwait(false);
             return true;
         }
         catch (Exception ex)
