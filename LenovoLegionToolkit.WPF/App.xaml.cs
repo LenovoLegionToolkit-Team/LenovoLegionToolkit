@@ -910,6 +910,22 @@ public partial class App
         }
     }
 
+    private static async Task SetDynamicLightingModeAsync(bool isOn)
+    {
+        try
+        {
+            var controller = IoCContainer.Resolve<SpectrumKeyboardBacklightController>();
+            if (!await controller.SetDynamicLightingModeAsync(isOn).ConfigureAwait(false))
+            {
+                Log.Instance.Trace($"Spectrum device not found, dynamic lighting mode not changed.");
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Instance.Trace($"Failed to set dynamic lighting mode.", ex);
+        }
+    }
+
     private static async Task<bool> InitSpectrumKeyboardControllerAsync()
     {
         try
@@ -918,6 +934,11 @@ public partial class App
 
             if (await controller.IsSupportedAsync())
             {
+                if (!AppFlags.Instance.EnableLampArray && await IoCContainer.Resolve<VantageDisabler>().GetStatusAsync() != SoftwareStatus.Enabled)
+                {
+                    await SetDynamicLightingModeAsync(false);
+                }
+
                 await controller.StartAuroraIfNeededAsync();
             }
 
