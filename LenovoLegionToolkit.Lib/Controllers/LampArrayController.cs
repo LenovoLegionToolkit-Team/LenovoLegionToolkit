@@ -49,12 +49,32 @@ public class LampArrayController : IDisposable
     private class LampArrayDevice
     {
         public LampArray Device { get; }
+        public int LampCount { get; }
+        public LampInfo[] LampInfos { get; }
+        public int[] Indices { get; }
+        public Color[] ColorBuffer { get; }
+        public TimeSpan MinUpdateInterval { get; }
         private Dictionary<VirtualKey, List<int>> VirtualKeyToIndex { get; } = new();
 
         public LampArrayDevice(LampArray device)
         {
             Device = device;
-            Log.Instance.Trace($"Initializing device: {device.DeviceId}, Lamp count: {device.LampCount}");
+            LampCount = device.LampCount;
+            LampInfos = new LampInfo[LampCount];
+            Indices = new int[LampCount];
+            ColorBuffer = new Color[LampCount];
+
+            for (var i = 0; i < LampCount; i++)
+            {
+                LampInfos[i] = device.GetLampInfo(i);
+                Indices[i] = i;
+            }
+
+            MinUpdateInterval = ApiInformation.IsPropertyPresent("Windows.Devices.Lights.LampArray", "MinUpdateInterval")
+                ? device.MinUpdateInterval
+                : TimeSpan.FromMilliseconds(33);
+
+            Log.Instance.Trace($"Initializing device: {device.DeviceId}, Lamp count: {LampCount}, MinUpdateInterval: {MinUpdateInterval.TotalMilliseconds} ms");
         }
 
         public void SetLayout(int width, int height, IEnumerable<(ushort Code, int X, int Y)> keys)
@@ -425,13 +445,15 @@ public class LampArrayController : IDisposable
 
                 try
                 {
-                    var device = kvp.Value.Device;
-                    var lampCount = device.LampCount;
-                    var colors = new Color[lampCount];
+                    var lampWrapper = kvp.Value;
+                    var device = lampWrapper.Device;
+                    var lampCount = lampWrapper.LampCount;
+                    var lampInfos = lampWrapper.LampInfos;
+                    var colors = lampWrapper.ColorBuffer;
 
                     for (var i = 0; i < lampCount; i++)
                     {
-                        var lampInfo = device.GetLampInfo(i);
+                        var lampInfo = lampInfos[i];
                         
                         ILampEffect? effectToUse = _currentEffect;
                         bool isOverridden = _effectOverrides.TryGetValue(i, out var overrideEffect);
@@ -457,7 +479,7 @@ public class LampArrayController : IDisposable
                         _lastFrameColors[i] = colors[i];
                     }
 
-                    device.SetColorsForIndices(colors, Enumerable.Range(0, lampCount).ToArray());
+                    device.SetColorsForIndices(colors, lampWrapper.Indices);
                 }
                 catch (Exception ex)
                 {
