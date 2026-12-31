@@ -61,6 +61,7 @@ public class IoCModule : Module
         builder.Register<BatteryFeature>();
         builder.Register<BatteryNightChargeFeature>();
         builder.Register<ChargeThresholdFeature>();
+        builder.Register<DirectBiosFeature>();
         builder.Register<DpiScaleFeature>();
         builder.Register<FlipToStartFeature>();
         builder.Register<FlipToStartCapabilityFeature>(true);
