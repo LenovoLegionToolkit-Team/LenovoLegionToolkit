@@ -187,7 +187,9 @@ public readonly struct DirectBiosSetting(
     int step,
     int dependOnId,
     int dependOnValue,
-    DirectBiosOption[] options)
+    DirectBiosOption[] options,
+    string? biosCategory = null,
+    int? biosCategoryValue = null)
 {
     public int SetupId { get; } = setupId;
     public string Name { get; } = name;
@@ -202,7 +204,12 @@ public readonly struct DirectBiosSetting(
     public int DependOnId { get; } = dependOnId;
     public int DependOnValue { get; } = dependOnValue;
     public DirectBiosOption[] Options { get; } = options;
+    public string? BiosCategory { get; } = biosCategory;
+    public int? BiosCategoryValue { get; } = biosCategoryValue;
 }
+
+public readonly record struct DirectBiosSettingItem(DirectBiosSetting Setting, int? CurrentValue);
+public readonly record struct DirectBiosApplyResult(int Succeeded, IReadOnlyDictionary<int, string> Errors);
 
 
 public struct Device(

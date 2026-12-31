@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Management;
 using System.Threading.Tasks;
 
 // ReSharper disable InconsistentNaming
@@ -22,9 +23,13 @@ public static partial class WMI
                 var names = (string[]?)pdc["Option_name"].Value ?? [];
                 var helps = (string[]?)pdc["Option_help"].Value ?? [];
                 var values = ((Array?)pdc["Option_value"].Value)?.Cast<object>().Select(v => Convert.ToInt32(v)).ToArray() ?? [];
-                var options = Enumerable.Range(0, optionNum)
-                    .Select(i => new DirectBiosOption(names[i], helps[i], values[i]))
+                var count = Math.Min(optionNum, Math.Min(names.Length, Math.Min(helps.Length, values.Length)));
+                var options = Enumerable.Range(0, count)
+                    .Select(i => new DirectBiosOption(names[i] ?? string.Empty, helps[i] ?? string.Empty, values[i]))
                     .ToArray();
+
+                var biosCategory = TryGetPropertyValue(pdc, "BIOSCategory") is { } cat ? Convert.ToString(cat) : null;
+                var biosCategoryValue = TryGetPropertyValue(pdc, "BIOSCategoryValue") is { } catVal ? Convert.ToInt32(catVal) : (int?)null;
 
                 return new DirectBiosSetting(
                     Convert.ToInt32(pdc["Setup_ID"].Value),
@@ -39,7 +44,22 @@ public static partial class WMI
                     Convert.ToInt32(pdc["Step"].Value),
                     Convert.ToInt32(pdc["DependOnID"].Value),
                     Convert.ToInt32(pdc["DependOnValue"].Value),
-                    options);
+                    options,
+                    biosCategory,
+                    biosCategoryValue);
             });
+
+        private static object? TryGetPropertyValue(PropertyDataCollection pdc, string name)
+        {
+            foreach (PropertyData property in pdc)
+            {
+                if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    return property.Value;
+                }
+            }
+
+            return null;
+        }
     }
 }
