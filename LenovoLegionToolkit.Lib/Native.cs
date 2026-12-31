@@ -72,7 +72,8 @@ public enum LENOVO_SPECTRUM_OPERATION_TYPE : byte
     AuroraSendBitmap = 0xA1,
     GetLogoStatus = 0xA5,
     LogoStatus = 0xA6,
-    DynamicLightingMode = 0xAA
+    DynamicLightingMode = 0xAA,
+    GetDynamicLightingMode = 0xAE
 }
 
 public enum LENOVO_SPECTRUM_EFFECT_TYPE : byte
@@ -315,6 +316,24 @@ public readonly struct LENOVO_SPECTRUM_SET_DYNAMIC_LIGHTING_MODE_REQUEST(bool is
 {
     private readonly LENOVO_SPECTRUM_HEADER Header = new(LENOVO_SPECTRUM_OPERATION_TYPE.DynamicLightingMode, 0xC0);
     private readonly byte Mode = (byte)(isOn ? 0 : 1);
+}
+
+[StructLayout(LayoutKind.Sequential, Size = 960)]
+public readonly struct LENOVO_SPECTRUM_GET_DYNAMIC_LIGHTING_MODE_REQUEST()
+{
+    private readonly LENOVO_SPECTRUM_HEADER Header = new(LENOVO_SPECTRUM_OPERATION_TYPE.GetDynamicLightingMode, 0xC0);
+}
+
+[StructLayout(LayoutKind.Sequential, Size = 960)]
+public readonly struct LENOVO_SPECTRUM_GET_DYNAMIC_LIGHTING_MODE_RESPONSE
+{
+    private readonly byte ReportId;
+    public readonly LENOVO_SPECTRUM_OPERATION_TYPE Type;
+    public readonly byte Length;
+    private readonly byte Unknown1;
+    private readonly byte Mode;
+
+    public bool IsOn => Mode == 0;
 }
 
 [StructLayout(LayoutKind.Sequential, Size = 960)]
