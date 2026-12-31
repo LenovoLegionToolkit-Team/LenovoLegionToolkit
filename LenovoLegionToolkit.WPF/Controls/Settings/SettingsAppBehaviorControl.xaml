@@ -239,6 +239,14 @@
                 <controls:CardHeaderControl Title="{x:Static resources:Resource.SettingsPage_ArgumentWindow_Title}" Subtitle="{x:Static resources:Resource.SettingsPage_ArgumentWindow_Message}" />
             </custom:CardAction>
             <custom:CardAction
+                x:Name="_biosSettingsCard"
+                Margin="0,0,0,8"
+                Click="BiosSettingsButton_Click"
+                Icon="DeveloperBoard24"
+                Visibility="Collapsed">
+                <controls:CardHeaderControl Title="{x:Static resources:Resource.SettingsPage_BiosSettings_Title}" Subtitle="{x:Static resources:Resource.SettingsPage_BiosSettings_Message}" />
+            </custom:CardAction>
+            <custom:CardAction
                 x:Name="_scriptConsoleCard"
                 Margin="0,0,0,8"
                 Click="ScriptConsoleButton_Click"

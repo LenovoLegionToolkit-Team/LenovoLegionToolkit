@@ -1,0 +1,46 @@
+<local:BaseWindow
+    x:Class="LenovoLegionToolkit.WPF.Windows.Settings.BiosSettingsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:LenovoLegionToolkit.WPF.Windows"
+    xmlns:resources="clr-namespace:LenovoLegionToolkit.WPF.Resources"
+    xmlns:wpfui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="{x:Static resources:Resource.BiosSettingsPage_Title}"
+    Width="1040"
+    Height="760"
+    MinWidth="760"
+    MinHeight="520"
+    ResizeMode="CanResize"
+    ShowInTaskbar="False"
+    WindowStartupLocation="CenterOwner">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <wpfui:TitleBar
+            Grid.Row="0"
+            CanMaximize="True"
+            ShowMaximize="True"
+            ShowMinimize="False"
+            UseSnapLayout="False" />
+
+        <Grid
+            Grid.Row="0"
+            Height="24"
+            Margin="12,8,12,8">
+            <TextBlock
+                VerticalAlignment="Center"
+                FontSize="12"
+                IsHitTestVisible="False"
+                Text="{x:Static resources:Resource.BiosSettingsPage_Title}" />
+        </Grid>
+
+        <Frame
+            x:Name="_frame"
+            Grid.Row="1"
+            NavigationUIVisibility="Hidden" />
+    </Grid>
+</local:BaseWindow>

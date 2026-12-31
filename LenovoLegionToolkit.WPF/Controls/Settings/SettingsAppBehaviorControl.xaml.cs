@@ -118,6 +118,9 @@ public partial class SettingsAppBehaviorControl
 
         _scriptConsoleCard.Visibility = AppFlags.Instance.Debug ? Visibility.Visible : Visibility.Collapsed;
 
+        var biosSupported = AppFlags.Instance.Debug || await IoCContainer.Resolve<DirectBiosFeature>().IsSupportedAsync();
+        _biosSettingsCard.Visibility = biosSupported ? Visibility.Visible : Visibility.Collapsed;
+
         _isRefreshing = false;
     }
 
@@ -536,6 +539,17 @@ public partial class SettingsAppBehaviorControl
             return;
 
         var window = new SensorSettingsWindow { Owner = Window.GetWindow(this) };
+        window.ShowDialog();
+    }
+
+    private void BiosSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isRefreshing || !IsLoaded)
+        {
+            return;
+        }
+
+        var window = new BiosSettingsWindow { Owner = Window.GetWindow(this) };
         window.ShowDialog();
     }
 
