@@ -9,7 +9,7 @@
 #define MyAppLegionDiscord "https://discord.com/invite/legionseries"
 #define MyAppLOQDiscord "https://discord.gg/3GKzQtwdNf"
 #define MyAppOfficialDiscord "https://discord.gg/TB3ER8ZVdt"
-#define MyAppCopyright "© 2026 Bartosz Cichecki, Kaguya, and Dr. Skinner"
+#define MyAppCopyright "© " + GetDateTimeString('yyyy', '', '') + " Bartosz Cichecki, Kaguya, and Dr. Skinner"
 
 #ifndef MyAppVersion
   #define MyAppVersion "0.0.1"
