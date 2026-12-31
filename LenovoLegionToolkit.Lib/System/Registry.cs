@@ -78,7 +78,16 @@ public static class Registry
         var watcher = new ManagementEventWatcher(pathFormatted);
         watcher.EventArrived += (_, e) =>
         {
-            Log.Instance.Trace($"Event arrived [classPath={e.NewEvent.ClassPath}, hive={hive}, pathFormatted={pathFormatted}, key={valueName}]");
+            // Explicit ManagementBaseObject.Dispose() releases the native event object (see WMI.cs).
+            var newEvent = e.NewEvent;
+            try
+            {
+                Log.Instance.Trace($"Event arrived [classPath={newEvent.ClassPath}, hive={hive}, pathFormatted={pathFormatted}, key={valueName}]");
+            }
+            finally
+            {
+                newEvent.Dispose();
+            }
 
             handler();
         };
