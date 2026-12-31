@@ -127,6 +127,7 @@ public partial class LampArrayRGBKeyboardPage : UiPage
 
             UpdateLayout();
 
+            _controlMap.Clear();
             var allRoots = new DependencyObject[] { _visualKeyboard!, _rearAmbientLight!, _aftAmbientLight! };
             foreach (var root in allRoots)
             {
@@ -173,12 +174,18 @@ public partial class LampArrayRGBKeyboardPage : UiPage
 
         }, DispatcherPriority.Loaded);
 
+        CompositionTarget.Rendering -= OnEffectTick;
         CompositionTarget.Rendering += OnEffectTick;
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         CompositionTarget.Rendering -= OnEffectTick;
+
+        if (_probeCts != null && _probeBtn != null)
+        {
+            CancelProbe(_probeBtn);
+        }
 
         _controller.SaveSettings(_settings);
         StopScreenCapture();
