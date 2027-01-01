@@ -50,6 +50,7 @@ public class GameAutoListener : AbstractAutoListener<GameAutoListener.ChangedEve
     {
         var toCleanup = new HashSet<Process>(ReferenceEqualityComparer.Instance);
         var toDispose = new HashSet<Process>(ReferenceEqualityComparer.Instance);
+        bool watchProcessStarts;
 
         try
         {
@@ -58,6 +59,7 @@ public class GameAutoListener : AbstractAutoListener<GameAutoListener.ChangedEve
                 _isListening = true;
                 var checkIncluded = _settings.Store.IncludedProcesses.Count > 0;
                 var checkGameConfigStore = _settings.Store.GameDetection.UseGameConfigStore;
+                watchProcessStarts = checkIncluded || checkGameConfigStore;
 
                 if (checkGameConfigStore)
                 {
@@ -110,7 +112,7 @@ public class GameAutoListener : AbstractAutoListener<GameAutoListener.ChangedEve
                     RaiseChangedIfNeeded();
                 }
 
-                if (checkIncluded || checkGameConfigStore)
+                if (watchProcessStarts)
                 {
                     var included = checkIncluded
                         ? _settings.Store.IncludedProcesses.ToHashSet(StringComparer.OrdinalIgnoreCase)
@@ -216,7 +218,10 @@ public class GameAutoListener : AbstractAutoListener<GameAutoListener.ChangedEve
             }
         }
 
-        await _instanceStartedEventAutoAutoListener.SubscribeChangedAsync(InstanceStartedEventAutoAutoListener_Changed).ConfigureAwait(false);
+        if (watchProcessStarts)
+        {
+            await _instanceStartedEventAutoAutoListener.SubscribeChangedAsync(InstanceStartedEventAutoAutoListener_Changed).ConfigureAwait(false);
+        }
     }
 
     protected override async Task StopAsync()
