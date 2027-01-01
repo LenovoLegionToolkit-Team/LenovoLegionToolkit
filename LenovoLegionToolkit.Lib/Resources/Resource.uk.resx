@@ -118,7 +118,7 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <data name="AccentColorSource_Custom" xml:space="preserve">
-    <value>Користувальницький</value>
+    <value>Користувацький</value>
   </data>
   <data name="AccentColorSource_System" xml:space="preserve">
     <value>Системний</value>
@@ -183,7 +183,7 @@
     <value>Кращі результати</value>
   </data>
   <data name="BestPowerEfficiency" xml:space="preserve">
-    <value>Ефективність найкращої потужності</value>
+    <value>Найвища ефективність енергоспоживання</value>
   </data>
   <data name="CustomFanCurveControl_Fan_CPU" xml:space="preserve">
     <value>Вентилятор ЦП</value>
@@ -219,43 +219,58 @@
   <data name="GB" xml:space="preserve">
     <value>ГБ</value>
   </data>
-  <data name="GPUController_GC6_Blocker_Acpi" xml:space="preserve">
-    <value>ACPI</value>
+  <data name="GPUController_Coproc_Blocker_ActiveResources" xml:space="preserve">
+    <value>Застосунки утримують ресурси ГП</value>
   </data>
-  <data name="GPUController_GC6_Blocker_Audio" xml:space="preserve">
-    <value>Аудіо активне</value>
+  <data name="GPUController_Coproc_Blocker_DeviceCheck" xml:space="preserve">
+    <value>Активне сканування пристроїв</value>
   </data>
-  <data name="GPUController_GC6_Blocker_BusScan" xml:space="preserve">
-    <value>Сканування шини</value>
+  <data name="GPUController_Coproc_Blocker_DisplayActive" xml:space="preserve">
+    <value>Активний вивід на дисплей</value>
   </data>
-  <data name="GPUController_GC6_Blocker_CpuSharedSurface" xml:space="preserve">
-    <value>Спільна пам'ять ЦП</value>
+  <data name="GPUController_Coproc_Blocker_DriverBusy" xml:space="preserve">
+    <value>Утримання драйвером NVIDIA</value>
   </data>
-  <data name="GPUController_GC6_Blocker_Display" xml:space="preserve">
-    <value>Активний дисплей</value>
+  <data name="GPUController_Coproc_Blocker_DriverNotReady" xml:space="preserve">
+    <value>Підготовка ГП до сну</value>
   </data>
-  <data name="GPUController_GC6_Blocker_DriverHold" xml:space="preserve">
-    <value>Утримання драйвером</value>
+  <data name="GPUController_Coproc_Blocker_DriverQuery" xml:space="preserve">
+    <value>Програма опитує драйвер ГП</value>
   </data>
-  <data name="GPUController_GC6_Blocker_HybridGraphics" xml:space="preserve">
-    <value>Гібридна графіка</value>
+  <data name="GPUController_Coproc_Blocker_GraphicsDriverHold" xml:space="preserve">
+    <value>Утримання графічним драйвером Windows</value>
   </data>
-  <data name="GPUController_GC6_Blocker_PowerEvent" xml:space="preserve">
-    <value>Подія живлення</value>
+  <data name="GPUController_Coproc_Blocker_PerfBoost" xml:space="preserve">
+    <value>Подія дисплея або прискорення</value>
   </data>
-  <data name="GPUController_GC6_Blocker_ResourceLock" xml:space="preserve">
-    <value>Блокування ресурсів</value>
+  <data name="GPUController_Coproc_Blocker_Peripheral" xml:space="preserve">
+    <value>Активний звук або пристрій HDMI/DP</value>
   </data>
-  <data name="GPUController_GC6_Blocker_SoftwareDisabled" xml:space="preserve">
-    <value>Вимкнено програмно</value>
+  <data name="GPUController_Coproc_Blocker_PipelineActive" xml:space="preserve">
+    <value>3D-активність або обчислення</value>
   </data>
-  <data name="GPUController_GC6_NoSbiosSupport" xml:space="preserve">
-    <value>SBIOS не підтримує сон GC6</value>
+  <data name="GPUController_Coproc_Blocker_PowerBudget" xml:space="preserve">
+    <value>Програма запитує живлення або пам'ять</value>
   </data>
-  <data name="GPUController_GC6_NoVbiosSupport" xml:space="preserve">
-    <value>VBIOS не підтримує сон GC6</value>
+  <data name="GPUController_Coproc_Blocker_PowerPolicy" xml:space="preserve">
+    <value>План живлення блокує сон</value>
   </data>
-  <data name="GPUController_GC6_SleepBlocked" xml:space="preserve">
+  <data name="GPUController_Coproc_Blocker_PowerTransition" xml:space="preserve">
+    <value>Перемикання стану живлення</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_WakeCooldown" xml:space="preserve">
+    <value>Таймер очікування після простою</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_WakeLock" xml:space="preserve">
+    <value>Драйвер утримує ГП активним</value>
+  </data>
+  <data name="GPUController_Coproc_Blocker_Workload" xml:space="preserve">
+    <value>Активні завдання ГП</value>
+  </data>
+  <data name="GPUController_Coproc_NoSleepSupport" xml:space="preserve">
+    <value>Сон ГП не підтримується.</value>
+  </data>
+  <data name="GPUController_Coproc_SleepBlocked" xml:space="preserve">
     <value>Сон заблоковано ({0})</value>
   </data>
   <data name="GPUController_PoweredOff" xml:space="preserve">
@@ -403,19 +418,19 @@
     <value>Частота</value>
   </data>
   <data name="OsdItem_LowFps" xml:space="preserve">
-    <value>Менше 1%</value>
+    <value>1% Low</value>
   </data>
   <data name="OsdItem_MemoryTemperature" xml:space="preserve">
     <value>Температура пам'яті</value>
   </data>
   <data name="OsdItem_MotherboardTemperature" xml:space="preserve">
-    <value>Температура матеріальної плати</value>
+    <value>Температура материнської плати</value>
   </data>
   <data name="OsdItem_Power" xml:space="preserve">
     <value>Потужність</value>
   </data>
   <data name="OsdItem_P_Core_Frequency" xml:space="preserve">
-    <value>Частота П-ядра</value>
+    <value>Частота P-ядра</value>
   </data>
   <data name="OsdItem_Temperature" xml:space="preserve">
     <value>Температура</value>
@@ -430,7 +445,7 @@
     <value>Температура відеопам'яті</value>
   </data>
   <data name="OsdItem_VramUtilization" xml:space="preserve">
-    <value>Використання відеопам'яті</value>
+    <value>Використання VRAM</value>
   </data>
   <data name="OverdriveState_Off" xml:space="preserve">
     <value>Вимкнений</value>
@@ -468,10 +483,10 @@
     <value>Екстремальний</value>
   </data>
   <data name="PowerModeState_GodMode" xml:space="preserve">
-    <value>Користувальницький</value>
+    <value>Користувацький</value>
   </data>
   <data name="PowerModeState_Performance" xml:space="preserve">
-    <value>Продуктивність</value>
+    <value>Продуктивний</value>
   </data>
   <data name="PowerModeState_Quiet" xml:space="preserve">
     <value>Тихий</value>
@@ -558,7 +573,7 @@
     <value>Вимкнена</value>
   </data>
   <data name="SpectrumKeyboardBacklightDirection_BottomToTop" xml:space="preserve">
-    <value>Знизу вгору</value>
+    <value>Знизу догори</value>
   </data>
   <data name="SpectrumKeyboardBacklightDirection_Clockwise" xml:space="preserve">
     <value>За годинниковою стрілкою</value>
@@ -573,7 +588,7 @@
     <value>Справа наліво</value>
   </data>
   <data name="SpectrumKeyboardBacklightDirection_TopToBottom" xml:space="preserve">
-    <value>Згори вниз</value>
+    <value>Зверху донизу</value>
   </data>
   <data name="SpectrumKeyboardBacklightEffectType_Always" xml:space="preserve">
     <value>Постійно</value>
@@ -654,7 +669,7 @@
     <value>Увімк</value>
   </data>
   <data name="ToggleState_Toggle" xml:space="preserve">
-    <value>Переключити</value>
+    <value>Перемкнути</value>
   </data>
   <data name="TouchpadLockState_Off" xml:space="preserve">
     <value>Вимкнений</value>
@@ -677,7 +692,7 @@
     <value>Тест</value>
   </data>
   <data name="UpdateChecker_Security_Authenticode" xml:space="preserve">
-    <value>The downloaded update failed Authenticode signature verification ({0})</value>
+    <value>Завантажене оновлення не пройшло перевірку підпису Authenticode ({0})</value>
   </data>
   <data name="UpdateChecker_Security_Invalid" xml:space="preserve">
     <value>Завантажене оновлення не підписано сертифікатом довіреного сервера {0}</value>

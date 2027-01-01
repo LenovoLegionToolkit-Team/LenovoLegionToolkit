@@ -716,6 +716,44 @@
   <data name="BatteryPercentageAutomationPipelineTriggerTabItemContent_Percentage" xml:space="preserve">
     <value>النسبة المئوية</value>
   </data>
+  <data name="BiosSettingsPage_ApplyConfirm_Message" xml:space="preserve">
+    <value>Apply {0} BIOS setting change(s)?</value>
+  </data>
+  <data name="BiosSettingsPage_ApplyConfirm_Reboot_Message" xml:space="preserve">
+    <value>Apply {0} BIOS setting change(s)?
+
+Some changes require a system restart to take effect.</value>
+  </data>
+  <data name="BiosSettingsPage_ApplyPartialFailure_Message" xml:space="preserve">
+    <value>{0} applied, {1} failed ({2}: {3}).</value>
+  </data>
+  <data name="BiosSettingsPage_ApplySuccess_Message" xml:space="preserve">
+    <value>Changes applied successfully.</value>
+  </data>
+  <data name="BiosSettingsPage_Category_Other" xml:space="preserve">
+    <value>Other</value>
+  </data>
+  <data name="BiosSettingsPage_Discard" xml:space="preserve">
+    <value>Discard</value>
+  </data>
+  <data name="BiosSettingsPage_Empty_Message" xml:space="preserve">
+    <value>No BIOS settings reported by firmware.</value>
+  </data>
+  <data name="BiosSettingsPage_LoadFailed_Message" xml:space="preserve">
+    <value>Failed to load BIOS settings: {0}</value>
+  </data>
+  <data name="BiosSettingsPage_PendingChanges" xml:space="preserve">
+    <value>{0} pending change(s)</value>
+  </data>
+  <data name="BiosSettingsPage_RebootWarning_Message" xml:space="preserve">
+    <value>Some modified settings require a system restart to take effect.</value>
+  </data>
+  <data name="BiosSettingsPage_Title" xml:space="preserve">
+    <value>BIOS Settings</value>
+  </data>
+  <data name="BiosSettingsPage_Unavailable" xml:space="preserve">
+    <value>Unavailable</value>
+  </data>
   <data name="BiosVersion" xml:space="preserve">
     <value>إصدار BIOS</value>
   </data>
@@ -1022,6 +1060,9 @@
   </data>
   <data name="DiscreteGPUControl_Processes" xml:space="preserve">
     <value>العمليات</value>
+  </data>
+  <data name="DiscreteGPUControl_SystemProcesses" xml:space="preserve">
+    <value>System processes</value>
   </data>
   <data name="DiscreteGPUControl_PStateApplyFailedMessage" xml:space="preserve">
     <value>The discrete GPU did not accept the selected performance state.</value>
@@ -1488,6 +1529,12 @@ Do not proceed unless you possess the necessary technical expertise.</value>
   </data>
   <data name="GodModeSettingsWindow_GPU_TotalProcessingPowerTargetOnAcOffsetFromBaselineControl_Info" xml:space="preserve">
     <value>Useful to cap CPU power consumption to manage temperatures and optimize thermal headroom for the GPU.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Message" xml:space="preserve">
+    <value>The preset was saved, but the GPU power target could not be applied while the discrete GPU is inactive.</value>
+  </data>
+  <data name="GodModeSettingsWindow_GpuPowerTargetNotApplied_Title" xml:space="preserve">
+    <value>GPU power target not applied</value>
   </data>
   <data name="GodModeSettingsWindow_LegionSpaceWarning_Title" xml:space="preserve">
     <value>لن يتم تطبيق إعدادات الوضع المخصصة بشكل صحيح عند تشغيل فضاء الفيلق أو خدماته.</value>
@@ -3082,6 +3129,12 @@ Click No to disable Hardware Sensor feature.</value>
   </data>
   <data name="SettingsPage_BackupSettings_Title" xml:space="preserve">
     <value>إعدادات الرجوع</value>
+  </data>
+  <data name="SettingsPage_BiosSettings_Message" xml:space="preserve">
+    <value>Configure firmware settings reported by WMI.</value>
+  </data>
+  <data name="SettingsPage_BiosSettings_Title" xml:space="preserve">
+    <value>BIOS Settings</value>
   </data>
   <data name="SettingsPage_BootLogo_EFIInfo" xml:space="preserve">
     <value>هذه الميزة تغير قسم EFI. استخدمها بحذر.</value>
