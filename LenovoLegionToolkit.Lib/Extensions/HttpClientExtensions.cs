@@ -8,6 +8,18 @@ namespace LenovoLegionToolkit.Lib.Extensions;
 
 public static class HttpClientExtensions
 {
+    private static readonly Uri PCSupportReferrer = new("https://pcsupport.lenovo.com/");
+    private const string PCSupportUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+
+    public static void ConfigurePCSupportHeaders(this HttpClient client)
+    {
+        client.DefaultRequestHeaders.Referrer = PCSupportReferrer;
+        client.DefaultRequestHeaders.Accept.Clear();
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json, text/plain, */*");
+        client.DefaultRequestHeaders.UserAgent.Clear();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(PCSupportUserAgent);
+    }
+
     public static async Task DownloadAsync(this HttpClient client, string requestUri, Stream destination, IProgress<float>? progress = null, CancellationToken cancellationToken = default, string version = "")
     {
         if (!string.IsNullOrEmpty(version))

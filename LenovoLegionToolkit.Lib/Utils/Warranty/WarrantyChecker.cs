@@ -2,11 +2,13 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using LenovoLegionToolkit.Lib.Extensions;
 using LenovoLegionToolkit.Lib.Settings;
 using Newtonsoft.Json;
 
@@ -19,7 +21,7 @@ public class WarrantyChecker(ApplicationSettings settings, HttpClientFactory htt
         if (!forceRefresh && settings.Store.WarrantyInfo.HasValue)
             return settings.Store.WarrantyInfo.Value;
 
-        using var httpClient = httpClientFactory.Create();
+        using var httpClient = httpClientFactory.Create(DecompressionMethods.All);
         httpClient.Timeout = TimeSpan.FromSeconds(5);
 
         WarrantyInfo? warrantyInfo = null;
@@ -41,6 +43,8 @@ public class WarrantyChecker(ApplicationSettings settings, HttpClientFactory htt
 
     private static async Task<WarrantyInfo?> GetStandardWarrantyInfo(HttpClient httpClient, MachineInformation machineInformation, CancellationToken token)
     {
+        httpClient.ConfigurePCSupportHeaders();
+
         var content = JsonContent.Create(new { serialNumber = machineInformation.SerialNumber, machineType = machineInformation.MachineType });
 
         try

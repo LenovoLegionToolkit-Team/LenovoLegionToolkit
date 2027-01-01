@@ -34,9 +34,7 @@ public class HttpClientFactory
         return handler;
     }
 
-    public HttpClient Create() => new(CreateHandler(), true);
-
-    public HttpClient Create(DecompressionMethods decompression)
+    public HttpClient Create(DecompressionMethods decompression = DecompressionMethods.None)
     {
         var handler = CreateHandler();
         handler.AutomaticDecompression = decompression;
